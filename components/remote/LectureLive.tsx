@@ -2,7 +2,7 @@
 
 // 진행 중 강연 대시보드 (실제 API). 전달된 질문(완료 처리 API-32) · AI 답변 검토(철회 API-33) · 참여 인원 · 입장 QR · 강연 종료.
 // 질문 목록은 검토용 목록(API-28 scope=review)으로 받고, 바뀐 것은 WebSocket 이벤트로 반영한다.
-// 음성 인식(STT 음성 스트림)은 아직 연결 전이다. 데모 모드는 app/lectures/[id]/live/page.tsx의 목업 화면을 쓴다
+// 음성 인식은 SttPanel(마이크 → WebSocket 음성 프레임 → 받아쓴 문장)이 맡는다. 데모 모드는 app/lectures/[id]/live/page.tsx의 목업 화면을 쓴다
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Bubble, Sticker } from "@/components/Brand";
@@ -10,6 +10,7 @@ import { JoinQr } from "@/components/JoinQr";
 import { Icon } from "@/components/Icon";
 import { QrModal } from "@/components/QrModal";
 import { SourceChips } from "@/components/SourceChips";
+import { SttPanel } from "@/components/remote/SttPanel";
 import { Button, Empty, Modal, Screen, StatusPill, TopBar, inputCls, useToast } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { getLecture, updateLecture, type Session } from "@/lib/api/lectures";
@@ -127,6 +128,7 @@ export function RemoteLectureLive({ id }: { id: string }) {
 
         <HostQuestions
           sid={id}
+          aside={<SttPanel sid={id} initial={s.stt_status} />}
           onSession={(patch) => setLoaded((l) => (l.kind === "ok" ? { kind: "ok", session: { ...l.session, ...patch } } : l))}
           onEnded={() => {
             showToast("강연이 끝났어요");
@@ -134,11 +136,6 @@ export function RemoteLectureLive({ id }: { id: string }) {
           }}
           toast={showToast}
         />
-
-        <p className="mt-6 flex items-start gap-1.5 rounded-[20px] bg-white/60 px-4 py-3 text-xs leading-relaxed text-muted">
-          <Icon name="mic" size={14} className="mt-0.5 shrink-0" />
-          음성 인식(강연 발화 자막 · 근거)은 곧 연결돼요. 지금은 교안을 근거로 AI가 답해요.
-        </p>
 
         <Button variant="danger" size="lg" icon="stop" className="mt-8 w-full" onClick={() => setEndOpen(true)}>
           강연 종료
@@ -168,11 +165,14 @@ export function RemoteLectureLive({ id }: { id: string }) {
 // 전달된 질문 · AI 답변 검토. 강연자 연결은 질문 · 답변 이벤트를 모두 받는다 (7.3.10)
 function HostQuestions({
   sid,
+  aside,
   onSession,
   onEnded,
   toast,
 }: {
   sid: string;
+  /** 오른쪽 열 맨 위 (음성 인식 패널) */
+  aside: React.ReactNode;
   onSession: (patch: Partial<Session>) => void;
   onEnded: () => void;
   toast: (text: string, tone?: "coral" | "mint" | "ink") => void;
@@ -358,6 +358,7 @@ function HostQuestions({
         </section>
 
         <section className="lg:col-span-5">
+          <div className="mb-8">{aside}</div>
           <div className="mb-3 flex items-center gap-2">
             <h2 className="text-[26px] font-extrabold tracking-[-0.045em]">AI 답변 검토</h2>
             <span className="text-sm">{answered.length}개</span>
