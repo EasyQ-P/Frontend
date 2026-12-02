@@ -137,10 +137,15 @@ export type Evidence = {
   start_ms: number | null;
   end_ms: number | null;
   /** 개인정보를 가린 근거 원문 */
-  text: string;
+  evidence_text?: string;
+  /** 이전 백엔드(70aaa10 전)가 쓰던 키. 그때 만든 후보에는 이 키만 있다 */
+  text?: string;
   rank: number | null;
   score: number | null;
 };
+
+/** 근거 원문. 새 키(evidence_text)를 먼저 보고, 예전 후보는 text로 읽는다 */
+export const evidenceText = (e: Evidence) => e.evidence_text ?? e.text ?? "";
 
 export type Candidate = {
   candidate_id: string;

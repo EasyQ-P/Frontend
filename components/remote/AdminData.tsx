@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminTitle, Panel } from "@/components/admin";
 import { Icon } from "@/components/Icon";
 import { Button, Empty, Pill, Tabs, useToast } from "@/components/ui";
-import { listCandidates, listDatasets, mergeCandidates, reviewCandidate, type Candidate, type CandidateLabel, type Dataset, type ReviewStatus } from "@/lib/api/admin";
+import { evidenceText, listCandidates, listDatasets, mergeCandidates, reviewCandidate, type Candidate, type CandidateLabel, type Dataset, type ReviewStatus } from "@/lib/api/admin";
 import { adminErrorMessage, adminLoggedOut } from "@/lib/adminApi";
 import { setAdmin } from "@/lib/store";
 
@@ -290,7 +290,7 @@ function ReviewView({
                         >
                           <Icon name="check" size={12} className={`mt-px shrink-0 ${on ? "" : "opacity-20"}`} />
                           <span className="flex-1">
-                            <b>{e.location_label}</b> · {e.text.slice(0, 120)}
+                            <b>{e.location_label}</b> · {evidenceText(e).slice(0, 120)}
                           </span>
                           {typeof e.score === "number" && <span className="shrink-0 text-muted tabular-nums">{e.score.toFixed(2)}</span>}
                         </button>
