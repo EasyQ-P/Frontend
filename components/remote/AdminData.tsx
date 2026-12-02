@@ -14,8 +14,8 @@ import { setAdmin } from "@/lib/store";
 const eventText: Record<Candidate["event_type"], string> = {
   AUTO_ESCALATED: "자동 이관",
   RETRACTED: "강연자 철회",
-  AUDIENCE_HELPFUL: "청중 👍",
-  AUDIENCE_UNHELPFUL: "청중 👎",
+  AUDIENCE_HELPFUL: "청중 도움됨",
+  AUDIENCE_UNHELPFUL: "청중 부족해요",
   SECOND_STAGE_INSUFFICIENT: "2차 근거 부족",
 };
 const eventTone: Record<Candidate["event_type"], string> = {

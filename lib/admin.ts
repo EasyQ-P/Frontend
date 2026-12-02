@@ -199,7 +199,7 @@ export type LabelCandidate = {
   id: string;
   question: string;
   lecture: string;
-  origin: "철회" | "이관" | "피드백 👎";
+  origin: "철회" | "이관" | "부정 피드백";
   // 기본 라벨: 서비스에서 처리된 결과로 붙은 라벨
   base: LabelKind;
   // 모델 버전별 판정 점수
@@ -268,7 +268,7 @@ export const labelCandidates: LabelCandidate[] = [
     id: "c5",
     question: "NeRF 학습에 GPU 몇 장 쓰셨어요?",
     lecture: "컴퓨터 비전 특강 · NeRF",
-    origin: "피드백 👎",
+    origin: "부정 피드백",
     base: "answerable",
     scores: { "judge-v3": 0.63, "judge-v2": 0.71, "judge-v1": 0.74 },
     hits: [
