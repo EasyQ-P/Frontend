@@ -19,12 +19,17 @@ export default function Splash() {
             손 들기 애매한 질문,
             <br />
             <span className="text-ink">
-              QR 찍고 <Sticker size={30} rotate={-8} className="md:text-[44px]!">📱</Sticker> 바로
-            </span>
+              QR 찍고{" "}
+              <Sticker size={30} rotate={-8} className="md:text-[44px]!">
+                📱
+              </Sticker>{" "}
+              바로 물어보세요.
+            </span>{" "}
             <br />
-            <span className="text-ink">물어보세요.</span> AI가
-            <br />
-            먼저 <span className="text-ink">답해줄게요</span> <Sticker size={30} rotate={10} className="md:text-[44px]!">✨</Sticker>
+            AI가 먼저 <span className="text-ink">답해줄게요</span>{" "}
+            <Sticker size={30} rotate={10} className="md:text-[44px]!">
+              ✨
+            </Sticker>
           </h1>
 
           {/* 시안의 Chats 말풍선 */}
@@ -34,21 +39,39 @@ export default function Splash() {
                 <Avatar name="민" size={40} />
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-bold">
-                    익명의 청중 <span className="text-xs font-normal text-ink/55">14:21</span>
+                    익명의 청중{" "}
+                    <span className="text-xs font-normal text-ink/55">
+                      14:21
+                    </span>
                   </p>
-                  <p className="truncate text-sm text-ink/80">포지셔널 인코딩은 왜 sin/cos를 써요?</p>
+                  <p className="truncate text-sm text-ink/80">
+                    방금 그 부분 다시 설명해 주실 수 있나요?
+                  </p>
                 </div>
-                <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-1.5 text-xs font-bold text-white">23</span>
+                <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-1.5 text-xs font-bold text-white">
+                  23
+                </span>
               </div>
             </Bubble>
-            <Bubble tone="honey" tail="right" className="z-20 ml-8 animate-rise [animation-delay:120ms]">
+            <Bubble
+              tone="honey"
+              tail="right"
+              className="z-20 ml-8 animate-rise [animation-delay:120ms]"
+            >
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-lg text-white">✦</span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-lg text-white">
+                  ✦
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-bold">
-                    AI 답변 <span className="text-xs font-normal text-ink/55">교안 14p 근거</span>
+                    AI 답변{" "}
+                    <span className="text-xs font-normal text-ink/55">
+                      교안 14p 근거
+                    </span>
                   </p>
-                  <p className="truncate text-sm text-ink/80">순서 정보를 더해주기 위해서예요…</p>
+                  <p className="truncate text-sm text-ink/80">
+                    핵심만 정리하면, 세 단계로 나눠 볼 수 있어요…
+                  </p>
                 </div>
               </div>
             </Bubble>
@@ -63,7 +86,10 @@ export default function Splash() {
             </Button>
             <p className="pt-2 text-center text-sm text-muted">
               처음이신가요?{" "}
-              <Link href="/signup" className="font-semibold text-ink underline underline-offset-4">
+              <Link
+                href="/signup"
+                className="font-semibold text-ink underline underline-offset-4"
+              >
                 회원가입
               </Link>
             </p>
