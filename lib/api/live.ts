@@ -21,7 +21,16 @@ export type LiveState = "connecting" | "open" | "closed";
 const POLICY_CLOSE = 1008;
 const RETRY_MS = [1000, 2000, 5000, 10_000];
 
-export function useLiveEvents(sid: string | null, handlers: { onEvent: (e: LiveEvent) => void; onReconnect?: () => void; onDenied?: () => void }) {
+export function useLiveEvents(
+  sid: string | null,
+  handlers: {
+    onEvent: (e: LiveEvent) => void;
+    onReconnect?: () => void;
+    onDenied?: () => void;
+    /** 연결이 열리면 그 소켓을, 끊기면 null을 넘긴다. 음성 프레임처럼 이 연결로 직접 보낼 때 쓴다 */
+    onSocket?: (ws: WebSocket | null) => void;
+  },
+) {
   const [state, setState] = useState<LiveState>("connecting");
   const ref = useRef(handlers);
   useEffect(() => {
@@ -39,8 +48,10 @@ export function useLiveEvents(sid: string | null, handlers: { onEvent: (e: LiveE
     const connect = () => {
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
       ws = new WebSocket(`${proto}//${window.location.host}${API_BASE}/ws/sessions/${sid}`);
+      ws.binaryType = "arraybuffer";
       ws.onopen = () => {
         setState("open");
+        ref.current.onSocket?.(ws);
         if (opened) ref.current.onReconnect?.();
         opened = true;
         attempt = 0;
@@ -60,6 +71,7 @@ export function useLiveEvents(sid: string | null, handlers: { onEvent: (e: LiveE
         ref.current.onEvent(e);
       };
       ws.onclose = (c) => {
+        ref.current.onSocket?.(null);
         if (stopped) return;
         setState("closed");
         if (c.code === POLICY_CLOSE) return ref.current.onDenied?.();
