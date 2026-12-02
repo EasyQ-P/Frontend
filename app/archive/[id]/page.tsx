@@ -138,7 +138,7 @@ function ArchiveDetail() {
                   </div>
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-honey/35 px-3 py-1.5 text-xs font-semibold">📮 강연자에게 전달됨</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-honey/35 px-3 py-1.5 text-xs font-semibold">강연자에게 전달됨</span>
                     {q.status === "done" && <span className="inline-flex items-center gap-1 rounded-full bg-mint/25 px-3 py-1.5 text-xs font-semibold">✓ 답변 완료</span>}
                   </div>
                 )}
@@ -169,7 +169,7 @@ function ArchiveDetail() {
                       <Icon name="heart" size={12} /> 공감 {q.likes}
                     </span>
                     {q.status === "done" && <span className="rounded-full bg-mint/25 px-2.5 py-1">✓ 답변 완료</span>}
-                    {q.liked && <span className="rounded-full bg-coral/20 px-2.5 py-1">💛 내가 공감</span>}
+                    {q.liked && <span className="rounded-full bg-coral/20 px-2.5 py-1">내가 공감</span>}
                   </div>
                   {noteOf(q).trim() && (
                     <p className="mt-2 flex gap-1.5 rounded-2xl bg-paper px-3 py-2 text-sm text-ink/70">

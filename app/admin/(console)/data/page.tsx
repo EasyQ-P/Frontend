@@ -8,7 +8,7 @@ import { Button, Pill, Progress, Tabs, useToast } from "@/components/ui";
 import { datasets, forwardKinds, judgeThresholds, labelCandidates, labelText, type LabelCandidate } from "@/lib/admin";
 import { DEMO } from "@/lib/demo";
 import { setDemo, useDemo, type LabelDecision } from "@/lib/store";
-const originTone = { 철회: "bg-coral/20", 이관: "bg-ocean/15", "피드백 👎": "bg-honey/40" };
+const originTone = { 철회: "bg-coral/20", 이관: "bg-ocean/15", "부정 피드백": "bg-honey/40" };
 
 // 데모는 목업 데이터셋 · 후보, 실제 API는 데이터셋(API-56) · 라벨 검수(API-53/54) · 병합(API-55)
 export default function AdminDataPage() {
@@ -171,7 +171,7 @@ function ReviewView() {
             검수 {decided.length} / {labelCandidates.length}
             {conflicts > 0 && <span className="ml-2 rounded-full bg-coral px-2 py-0.5 text-xs text-ink">불일치 {conflicts}</span>}
           </p>
-          <p className="text-white/55">철회 · 이관 · 👎 피드백이 익명 라벨 후보로 모였어요. 확정한 {accepted}건을 병합하면 다음 데이터셋 ds-v4에 들어가요{mergedLabels > 0 && ` · 병합됨 ${mergedLabels}건`}.</p>
+          <p className="text-white/55">철회 · 이관 · 부정 피드백이 익명 라벨 후보로 모였어요. 확정한 {accepted}건을 병합하면 다음 데이터셋 ds-v4에 들어가요{mergedLabels > 0 && ` · 병합됨 ${mergedLabels}건`}.</p>
         </div>
         <Progress value={(decided.length / labelCandidates.length) * 100} className="w-full !bg-white/15 md:w-48" color="bg-mint" />
         <Button size="sm" variant="white" icon="layers" disabled={accepted === 0} onClick={merge}>
