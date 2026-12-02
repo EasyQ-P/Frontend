@@ -346,7 +346,7 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
   async function mergeInto(q: QuestionPublic) {
     if (!q.voted_by_me) await like(q);
     setText("");
-    showToast("같은 질문에 공감으로 합쳤어요 💛", "coral");
+    showToast("같은 질문에 공감으로 합쳤어요", "coral");
   }
 
   // 질문 등록 (API-27)
@@ -808,7 +808,7 @@ function Room({ lecture, who, isGuest, ended }: { lecture: Lecture; who: string;
   function mergeInto(id: string) {
     if (!publicQs.find((x) => x.id === id)?.liked) like(id);
     setText("");
-    toast.show("같은 질문에 공감으로 합쳤어요 💛", "coral");
+    toast.show("같은 질문에 공감으로 합쳤어요", "coral");
   }
 
   function update(id: string, patch: Partial<Mine>) {
@@ -1060,7 +1060,7 @@ function MyQuestion({ q, pub, onUpdate, sid }: { q: Mine; pub?: PublicQuestion; 
 
       {q.state === "forwarded" && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-honey/35 px-3 py-1.5 text-xs font-semibold">📮 강연자에게 전달됨</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-honey/35 px-3 py-1.5 text-xs font-semibold">강연자에게 전달됨</span>
           {pub?.status === "done" && <span className="inline-flex items-center gap-1 rounded-full bg-mint/25 px-3 py-1.5 text-xs font-semibold">✓ 답변 완료</span>}
           <span className="text-xs text-muted">공감 {pub?.likes ?? 0}</span>
           {q.discarded && <p className="w-full text-xs text-muted">작성 중이던 AI 답변은 근거가 부족해 지웠어요.</p>}
@@ -1107,7 +1107,7 @@ function BoardBubble({ q, i, total, ended, note, canNote, onLike, onNote }: { q:
             <b className="text-ink">{q.page ? `교안 p.${q.page}` : "일반"}</b>
             {q.at}
             {done && <span className="rounded-full bg-ink px-2 py-0.5 font-bold text-white">✓ 답변 완료</span>}
-            {q.liked && <span className="rounded-full bg-white/70 px-2 py-0.5 font-bold text-ink">💛 내가 공감</span>}
+            {q.liked && <span className="rounded-full bg-white/70 px-2 py-0.5 font-bold text-ink">내가 공감</span>}
           </p>
           <p className="mt-1 text-[15px] leading-snug">{q.text}</p>
         </div>

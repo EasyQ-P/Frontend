@@ -24,17 +24,11 @@ export function Avatar({ name, size = 40, className = "" }: { name: string; size
   );
 }
 
-// 시안의 3D 오브젝트 대신 쓰는 이모지 스티커
-export function Sticker({ children, size = 40, rotate = 0, className = "", float = false }: { children: React.ReactNode; size?: number; rotate?: number; className?: string; float?: boolean }) {
-  return (
-    <span
-      className={`sticker inline-block select-none leading-none ${float ? "animate-float" : ""} ${className}`}
-      style={{ fontSize: size, transform: `rotate(${rotate}deg)`, ["--r" as string]: `${rotate}deg` }}
-      aria-hidden
-    >
-      {children}
-    </span>
-  );
+// 시안의 3D 오브젝트 대신 쓰던 이모지 스티커. 이모지 없는 버전에서는 아무것도 그리지 않는다
+// (호출부는 그대로 두어 이모지 버전과 비교하기 쉽게 한다)
+export function Sticker(props: { children: React.ReactNode; size?: number; rotate?: number; className?: string; float?: boolean }) {
+  void props;
+  return null;
 }
 
 // 꼬리 달린 말풍선 블록
@@ -85,10 +79,12 @@ export function Folder({ tone, title, sub, stickers, corner }: { tone: Tone; tit
         {stickers.slice(0, 3).map((s, i) => (
           <span
             key={i}
-            className="flex h-16 w-12 items-center justify-center rounded-lg bg-white text-2xl shadow-sm transition-transform group-hover:-translate-y-1.5"
-            style={{ transform: `rotate(${(i - 1) * 8}deg) translateY(${i === 1 ? -6 : 0}px)` }}
-          >
-            {s}
+            className="flex h-16 w-12 flex-col justify-start gap-1.5 rounded-lg bg-white px-2.5 pt-3 shadow-sm transition-transform group-hover:-translate-y-1.5"
+            style={{ transform: `rotate(${(i - 1) * 8}deg) translateY(${i === 1 ? -6 : 0}px)` }}          >
+            {/* 이모지 대신 종이에 적힌 줄 */}
+            <span className="h-1 w-full rounded-full bg-ink/10" />
+            <span className="h-1 w-4/5 rounded-full bg-ink/10" />
+            <span className="h-1 w-3/5 rounded-full bg-ink/10" />
           </span>
         ))}
       </div>

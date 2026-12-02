@@ -342,10 +342,10 @@ export function useToast() {
   return { show, node };
 }
 
-export function Empty({ title, desc, emoji = "🗂️", children }: { title: string; desc?: string; emoji?: string; children?: React.ReactNode }) {
+// emoji는 이모지 없는 버전에서 쓰지 않는다 (호출부 호환용으로 남김)
+export function Empty({ title, desc, children }: { title: string; desc?: string; emoji?: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
-      <span className="sticker mb-4 text-5xl">{emoji}</span>
       <p className="text-lg font-bold">{title}</p>
       {desc && <p className="mt-1 text-sm text-muted">{desc}</p>}
       {children && <div className="mt-5">{children}</div>}
