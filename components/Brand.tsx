@@ -67,27 +67,14 @@ export function Bubble({
 }
 
 // 시안의 폴더 카드 — 안에 종이(스티커)가 꽂혀 있다
-export function Folder({ tone, title, sub, stickers, corner }: { tone: Tone; title: string; sub: React.ReactNode; stickers: string[]; corner?: React.ReactNode }) {
+// stickers는 예전에 폴더에 꽂힌 종이를 그릴 때 쓰던 값이다. 지금은 종이를 그리지 않는다 (호출부 호환용)
+export function Folder({ tone, title, sub, corner }: { tone: Tone; title: string; sub: React.ReactNode; stickers?: string[]; corner?: React.ReactNode }) {
   const hex = tones[tone].hex;
   return (
     <div className="relative h-[176px]">
       {/* 뒷판 + 탭 */}
       <div className="absolute inset-x-0 bottom-0 top-5 rounded-[18px] brightness-[0.88]" style={{ backgroundColor: hex }} />
       <div className="absolute left-0 top-2 h-6 w-[46%] rounded-t-[14px] brightness-[0.88]" style={{ backgroundColor: hex }} />
-      {/* 꽂힌 종이 */}
-      <div className="absolute inset-x-3 top-0 flex justify-center gap-1">
-        {stickers.slice(0, 3).map((s, i) => (
-          <span
-            key={i}
-            className="flex h-16 w-12 flex-col justify-start gap-1.5 rounded-lg bg-white px-2.5 pt-3 shadow-sm transition-transform group-hover:-translate-y-1.5"
-            style={{ transform: `rotate(${(i - 1) * 8}deg) translateY(${i === 1 ? -6 : 0}px)` }}          >
-            {/* 이모지 대신 종이에 적힌 줄 */}
-            <span className="h-1 w-full rounded-full bg-ink/10" />
-            <span className="h-1 w-4/5 rounded-full bg-ink/10" />
-            <span className="h-1 w-3/5 rounded-full bg-ink/10" />
-          </span>
-        ))}
-      </div>
       {/* 앞판 */}
       <div className="absolute inset-x-0 bottom-0 flex h-[66%] flex-col justify-end rounded-[18px] p-3.5 shadow-[0_-2px_0_rgba(255,255,255,0.25)_inset]" style={{ backgroundColor: hex }}>
         <p className="line-clamp-2 pr-7 text-[15px] font-bold leading-tight tracking-[-0.03em]">{title}</p>
