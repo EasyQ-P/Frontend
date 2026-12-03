@@ -34,7 +34,9 @@ export async function signup(input: { name: string; email: string; pw: string; l
     await accountsApi.signup({ email, password: input.pw, displayName: input.name.trim(), training: input.learn });
     return { ok: true };
   } catch (e) {
-    if (e instanceof ApiError && e.code === "EMAIL_ALREADY_EXISTS") return { ok: false, field: "email", message: "이미 가입된 이메일이에요." };
+    // 인증을 마치지 않은 주소는 보낸 코드가 끝난 뒤(10분 · 5회) 다시 가입할 수 있다 (API-01)
+    if (e instanceof ApiError && e.code === "EMAIL_ALREADY_EXISTS")
+      return { ok: false, field: "email", message: "이미 가입된 이메일이에요. 이메일 인증을 마치지 않았다면 10분 뒤 다시 가입할 수 있어요." };
     if (e instanceof ApiError && e.code === "CONSENT_REQUIRED") return { ok: false, field: "form", message: "필수 항목에 동의해 주세요." };
     return common(e, "인증 메일");
   }
