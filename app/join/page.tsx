@@ -6,12 +6,12 @@ import { Bubble, Sticker } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import { QrScanner, type ScanError } from "@/components/QrScanner";
 import { Button, PageTitle, Screen, StatusPill, TopBar, inputCls } from "@/components/ui";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, setCsrfToken } from "@/lib/api/client";
 import { getJoinPreview, participate, type JoinPreview } from "@/lib/api/join";
 import { DEMO } from "@/lib/demo";
 import { joinFailure, previewToLecture, rememberJoinedSession } from "@/lib/join";
 import { LEARN_CONSENT_TEXT, SESSION_CAPACITY, me, archiveHrefFor, resolveCode, statusOf, type Lecture, type LectureStatus } from "@/lib/mock";
-import { setDemo, useDemo } from "@/lib/store";
+import { applyServerSession, setDemo, useDemo } from "@/lib/store";
 
 // QR → 회원 / 게스트 선택 → (로그인) 또는 (닉네임 · 동의) → 강연 상태에 따라 대기 · 질문 · 종료 화면
 // 회원은 가입 때 계정 단위로 동의했으니 바로 입장하고, 게스트만 입장할 때마다 동의를 받는다
@@ -120,6 +120,11 @@ function Join() {
     try {
       const p = await participate({ code: c, guest: asGuest ? { nickname: nick.trim(), training: agree.learn } : undefined, serviceConsent }, key);
       attempt.current = null;
+      // 로그인한 채로 게스트를 고르면 서버가 게스트 쿠키로 로그인 쿠키를 덮어쓴다 (API-19). 화면의 로그인 상태도 지운다
+      if (asGuest && authed && !DEMO) {
+        setCsrfToken(null);
+        applyServerSession(null);
+      }
       rememberJoinedSession(c, p.session_id, p.kind);
       setDemo({ guestName: p.kind === "GUEST" ? (p.nickname ?? nick.trim()) : null, joinedCode: c });
       router.push(`/live/${c}`);
@@ -311,6 +316,13 @@ function Join() {
           }}
         >
           <LectureCard lecture={lecture} status={status} />
+
+          {authed && !DEMO && (
+            <p className="mt-4 flex items-start gap-1.5 rounded-2xl bg-honey/30 px-3.5 py-3 text-sm leading-relaxed">
+              <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+              게스트로 들어가면 이 브라우저에서 {name}님 로그인이 풀려요. 질문을 보관함에 남기려면 회원으로 입장해 주세요.
+            </p>
+          )}
 
           <label className="mt-8 block">
             <span className="text-[19px] font-bold tracking-[-0.03em]">닉네임</span>
