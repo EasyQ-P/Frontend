@@ -52,6 +52,16 @@ function total(groups: MetricGroup[]) {
     finalP95: maxOf(groups.map((g) => g.final_p95_ms)),
     sttP95: maxOf(groups.map((g) => g.stt_ingest_p95_ms)),
     fallback: sum((g) => g.fallback_count),
+    // 판정 모델 상태 (백엔드가 필드를 내려 주기 전에는 judge = null → 화면에서 숨김)
+    judge: groups.some((g) => g.fallback_reason_counts || g.custom_second_stage_escalated_count !== undefined)
+      ? {
+          mismatch: sum((g) => g.custom_second_stage_escalated_count ?? 0),
+          error: sum((g) => g.fallback_reason_counts?.ERROR ?? 0),
+          unavailable: sum((g) => g.fallback_reason_counts?.MODEL_UNAVAILABLE ?? 0),
+          timeout: sum((g) => g.fallback_reason_counts?.TIMEOUT ?? 0),
+          notConfigured: sum((g) => g.fallback_reason_counts?.NOT_CONFIGURED ?? 0),
+        }
+      : null,
     retracted: sum((g) => g.retracted_count),
     ratings: sum((g) => g.feedback_counts.audience.HELPFUL + g.feedback_counts.audience.UNHELPFUL),
     failedJobs: sum((g) => g.failed_jobs),
@@ -206,6 +216,21 @@ export function RemoteAdminDashboard() {
             <Stat label="실패 작업" value={m.failedJobs} sub="교안 처리 · 요약 노트 · 임베딩" warn={m.failedJobs > 0} />
           </div>
 
+          {m.judge && (
+            <Panel
+              title="판정 모델 상태"
+              desc={`대체 판정 ${m.fallback.toLocaleString()}건의 사유와 판정 모델 · Sonnet 판단 불일치${m.judge.notConfigured ? ` · 학습서버 미설정 ${m.judge.notConfigured}건` : ""}`}
+              className="mt-3"
+            >
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <JudgeStat label="판정 모델 · Sonnet 판단 불일치" value={m.judge.mismatch} where="판정 모델 품질 (임계값 · 재학습)" />
+                <JudgeStat label="연결 실패 → LLM 대체" value={m.judge.error} where="SSH 터널 · 학과 서버 상태" />
+                <JudgeStat label="모델 미적재 → LLM 대체" value={m.judge.unavailable} where="학과 서버 (학습 · 평가로 GPU 사용 중 등)" />
+                <JudgeStat label="응답 지연(800ms 초과) → LLM 대체" value={m.judge.timeout} where="네트워크 지연 · 학과 서버 부하" />
+              </div>
+            </Panel>
+          )}
+
           <div className="mt-3 grid gap-3 lg:grid-cols-[1.4fr_1fr]">
             <Panel title="일별 질문 처리" desc="막대 위쪽이 AI가 답한 질문">
               {data.days.length === 0 ? (
@@ -326,5 +351,16 @@ export function RemoteAdminDashboard() {
         </>
       )}
     </>
+  );
+}
+
+// 판정 모델 상태 한 칸: 값이 있으면 어디를 봐야 하는지 강조한다
+function JudgeStat({ label, value, where }: { label: string; value: number; where: string }) {
+  return (
+    <div className="rounded-[20px] bg-paper p-4">
+      <p className="text-xs font-medium text-ink/60">{label}</p>
+      <p className="mt-1.5 text-[26px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{value.toLocaleString()}</p>
+      <p className={`mt-2 text-xs ${value > 0 ? "font-semibold text-coral-ink" : "text-ink/50"}`}>확인할 곳: {where}</p>
+    </div>
   );
 }

@@ -359,6 +359,13 @@ export function RemoteLecturePrep({ id }: { id: string }) {
                 추가
               </Button>
             </form>
+            {/* 처리 중인 교안의 자동 용어는 처리가 끝날 때 더해진다. 그 전에 사전을 저장하면 그 용어는 빠지고 다시 추가되지 않는다 (백엔드 M1) */}
+            {working && (
+              <p className="mt-3 flex items-start gap-1.5 rounded-2xl bg-honey/30 px-3 py-2.5 text-xs leading-relaxed">
+                <Icon name="clock" size={14} className="mt-px shrink-0" />
+                교안 처리가 끝나면 용어가 더 추가될 수 있어요. 지금 사전을 고치면 처리 중인 교안의 용어가 빠질 수 있으니, 처리가 끝난 뒤에 고쳐 주세요.
+              </p>
+            )}
             <p className="mt-2 text-right text-xs text-muted">
               {savingTerms ? "저장 중… · " : ""}
               {terms.length} / {TERMS_MAX}개 · 강연을 시작하면 고칠 수 없어요
