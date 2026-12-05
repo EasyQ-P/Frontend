@@ -56,6 +56,9 @@ export function patchAdminSession(sid: string, version: number, patch: { status:
   return api.patch<{ session_id: string; status: AdminSession["status"]; is_eval_lecture: boolean; version: number }>(`/admin/sessions/${sid}`, { ...patch, reason }, { ifMatch: version });
 }
 
+/** LLM 대체 사유: 연결 실패 · 모델 미적재 · 응답 지연(800ms 초과) · 학습서버 미설정 */
+export type FallbackReason = "ERROR" | "MODEL_UNAVAILABLE" | "TIMEOUT" | "NOT_CONFIGURED";
+
 /** 7.3.8 운영 지표 한 묶음 (날짜별 또는 강연별) */
 export type MetricGroup = {
   date?: string;
@@ -72,7 +75,11 @@ export type MetricGroup = {
   final_p95_ms: number | null;
   stt_ingest_p95_ms: number | null;
   fallback_count: number;
+  /** LLM 대체(FALLBACK_LLM_ONLY) 사유별 수. 합계 = fallback_count. 백엔드 반영 전에는 없다 (2026-12-04 요청) */
+  fallback_reason_counts?: Partial<Record<FallbackReason, number>>;
   second_stage_escalated_count: number;
+  /** 판정 모델(CUSTOM)은 답변 가능으로 봤지만 Sonnet이 근거 부족으로 이관한 수. 백엔드 반영 전에는 없다 */
+  custom_second_stage_escalated_count?: number;
   retracted_count: number;
   feedback_counts: { retraction_reasons: Record<string, number>; audience: { HELPFUL: number; UNHELPFUL: number } };
   failed_jobs: number;
