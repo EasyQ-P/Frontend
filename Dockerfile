@@ -1,4 +1,4 @@
-# EasyQ 프론트 운영 이미지 (설계서: EC2의 frontend 컨테이너, Caddy 뒤 :3000)
+# EasyQ 프론트 운영 이미지 (설계서 10.1: EC2의 frontend 컨테이너, Caddy 뒤 :3000, Node.js 22)
 # Next.js output: "standalone" 결과물만 담아 이미지를 작게 만든다.
 #
 #   docker build -t easyq-frontend .
@@ -8,13 +8,13 @@
 # NEXT_PUBLIC_* 값은 빌드할 때 코드에 들어가므로 실행할 때(-e)는 바꿀 수 없다.
 
 # ── 1. 의존성 설치 ──
-FROM node:24-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
 # ── 2. 빌드 ──
-FROM node:24-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -24,7 +24,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # ── 3. 실행 ──
-FROM node:24-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
