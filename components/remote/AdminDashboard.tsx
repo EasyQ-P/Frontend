@@ -31,6 +31,21 @@ function rangeOf(period: Period) {
   return { from: from.toISOString(), to: to.toISOString() };
 }
 
+// AI 답변 중 학과 서버(판정 모델)가 판정한 비율. AI 답변이 0건이거나 필드가 없으면 share = null(– 로 표시, 0%와 구분)
+function judgeRoute(groups: MetricGroup[]) {
+  const sum = (f: (g: MetricGroup) => number) => groups.reduce((n, g) => n + f(g), 0);
+  const ai = sum((g) => g.ai_answer_count);
+  const custom = sum((g) => g.ai_answer_route_counts?.CUSTOM ?? 0);
+  const known = groups.some((g) => g.ai_answer_route_counts);
+  return {
+    ai,
+    custom,
+    fixed: sum((g) => g.ai_answer_route_counts?.FIXED_LLM_ONLY ?? 0),
+    fallback: sum((g) => g.ai_answer_route_counts?.FALLBACK_LLM_ONLY ?? 0),
+    share: known && ai ? custom / ai : null,
+  };
+}
+
 // 여러 묶음(일 · 강연)을 기간 합계로. 지연 시간은 묶음별 백분위라 합칠 수 없어 가장 나쁜 값을 보여준다
 function total(groups: MetricGroup[]) {
   const sum = (f: (g: MetricGroup) => number) => groups.reduce((n, g) => n + f(g), 0);
@@ -53,8 +68,9 @@ function total(groups: MetricGroup[]) {
     sttP95: maxOf(groups.map((g) => g.stt_ingest_p95_ms)),
     fallback: sum((g) => g.fallback_count),
     // 판정 모델 상태 (백엔드가 필드를 내려 주기 전에는 judge = null → 화면에서 숨김)
-    judge: groups.some((g) => g.fallback_reason_counts || g.custom_second_stage_escalated_count !== undefined)
+    judge: groups.some((g) => g.ai_answer_route_counts || g.fallback_reason_counts || g.custom_second_stage_escalated_count !== undefined)
       ? {
+          route: judgeRoute(groups),
           mismatch: sum((g) => g.custom_second_stage_escalated_count ?? 0),
           error: sum((g) => g.fallback_reason_counts?.ERROR ?? 0),
           unavailable: sum((g) => g.fallback_reason_counts?.MODEL_UNAVAILABLE ?? 0),
@@ -222,6 +238,20 @@ export function RemoteAdminDashboard() {
               desc={`대체 판정 ${m.fallback.toLocaleString()}건의 사유와 판정 모델 · Sonnet 판단 불일치${m.judge.notConfigured ? ` · 학습서버 미설정 ${m.judge.notConfigured}건` : ""}`}
               className="mt-3"
             >
+              <div className="mb-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-[20px] bg-ink p-4 text-white">
+                <div>
+                  <p className="text-xs font-medium text-white/60">학과 서버 판정 비율</p>
+                  <p className="mt-1.5 text-[30px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{pct(m.judge.route.share)}</p>
+                </div>
+                <div className="min-w-0 flex-1 text-xs text-white/60">
+                  <p>
+                    AI 답변 {m.judge.route.ai.toLocaleString()}건 중 <b className="text-white">{m.judge.route.custom.toLocaleString()}건</b>을 학과 서버 판정 모델이 판정
+                  </p>
+                  <p className="mt-0.5">
+                    LLM 대체 {m.judge.route.fallback.toLocaleString()}건 · LLM 단독(관리자 고정) {m.judge.route.fixed.toLocaleString()}건 · 답변 글은 모두 Sonnet이 써요
+                  </p>
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <JudgeStat label="판정 모델 · Sonnet 판단 불일치" value={m.judge.mismatch} where="판정 모델 품질 (임계값 · 재학습)" />
                 <JudgeStat label="연결 실패 → LLM 대체" value={m.judge.error} where="SSH 터널 · 학과 서버 상태" />
@@ -310,12 +340,13 @@ export function RemoteAdminDashboard() {
               <p className="py-8 text-center text-sm text-muted">이 기간에 질문이 들어온 강연이 없어요</p>
             ) : (
               <div className="-mx-5 overflow-x-auto px-5">
-                <table className="w-full min-w-[720px] text-left text-sm">
+                <table className="w-full min-w-[800px] text-left text-sm">
                   <thead className="text-xs text-muted">
                     <tr className="border-b border-line">
                       <th className="pb-2 font-medium">강연</th>
                       <th className="pb-2 text-right font-medium">질문</th>
                       <th className="pb-2 pl-4 font-medium">AI 답변 비중</th>
+                      {m.judge && <th className="pb-2 text-right font-medium">학과 서버 판정</th>}
                       <th className="pb-2 text-right font-medium">진행 상태 p95</th>
                       <th className="pb-2 text-right font-medium">첫 글자 p50</th>
                       <th className="pb-2 text-right font-medium">최종 확정 p50</th>
@@ -335,6 +366,7 @@ export function RemoteAdminDashboard() {
                               <span className={`w-9 text-right text-xs font-semibold ${share < 50 ? "text-coral-ink" : ""}`}>{share}%</span>
                             </div>
                           </td>
+                          {m.judge && <td className="py-3 text-right">{pct(judgeRoute([s]).share)}</td>}
                           <td className="py-3 text-right">{sec(s.progress_p95_ms)}</td>
                           <td className="py-3 text-right">{sec(s.first_token_p50_ms)}</td>
                           <td className={`py-3 text-right ${(s.final_p50_ms ?? 0) > latencyTarget.finalP50 * 1000 ? "font-semibold text-coral-ink" : ""}`}>{sec(s.final_p50_ms)}</td>
