@@ -59,6 +59,9 @@ export function patchAdminSession(sid: string, version: number, patch: { status:
 /** LLM 대체 사유: 연결 실패 · 모델 미적재 · 응답 지연(800ms 초과) · 학습서버 미설정 */
 export type FallbackReason = "ERROR" | "MODEL_UNAVAILABLE" | "TIMEOUT" | "NOT_CONFIGURED";
 
+/** AI 답변의 판정 경로: 학과 서버 판정 모델 · LLM 단독(관리자 고정) · LLM 대체. 답변 글은 셋 다 Sonnet이 쓴다 */
+export type JudgeRoute = "CUSTOM" | "FIXED_LLM_ONLY" | "FALLBACK_LLM_ONLY";
+
 /** 7.3.8 운영 지표 한 묶음 (날짜별 또는 강연별) */
 export type MetricGroup = {
   date?: string;
@@ -75,10 +78,13 @@ export type MetricGroup = {
   final_p95_ms: number | null;
   stt_ingest_p95_ms: number | null;
   fallback_count: number;
-  /** LLM 대체(FALLBACK_LLM_ONLY) 사유별 수. 합계 = fallback_count. 백엔드 반영 전에는 없다 (2026-12-04 요청) */
+  // 아래 세 필드는 2026-12-08 백엔드 추가. 배포 순서가 엇갈려도 깨지지 않게 선택 필드로 받고 ?? 0으로 읽는다
+  /** AI 답변(ai_answer_count)의 판정 경로별 수. 합계 = ai_answer_count. 예전 기록이면 UNKNOWN 키가 더 올 수 있다(표시 안 함) */
+  ai_answer_route_counts?: Partial<Record<JudgeRoute, number>>;
+  /** LLM 대체(FALLBACK_LLM_ONLY) 사유별 수. 합계 = fallback_count (답변 · 이관 모두) */
   fallback_reason_counts?: Partial<Record<FallbackReason, number>>;
   second_stage_escalated_count: number;
-  /** 판정 모델(CUSTOM)은 답변 가능으로 봤지만 Sonnet이 근거 부족으로 이관한 수. 백엔드 반영 전에는 없다 */
+  /** 판정 모델(CUSTOM)은 답변 가능으로 봤지만 Sonnet이 근거 부족으로 이관한 수 (second_stage_escalated_count의 일부) */
   custom_second_stage_escalated_count?: number;
   retracted_count: number;
   feedback_counts: { retraction_reasons: Record<string, number>; audience: { HELPFUL: number; UNHELPFUL: number } };
