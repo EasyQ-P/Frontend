@@ -183,7 +183,8 @@ export type Dataset = {
   version_name: string;
   status: string;
   contains_aihub: boolean;
-  statistics: Record<string, Record<string, number>>;
+  /** 학습서버가 보낸 그대로. 보통 { TRAIN: { questions, pairs } }지만 한 단계 더 묶인 값(라벨별 개수 등)도 온다 */
+  statistics: Record<string, unknown>;
   script_version: string | null;
   retrieval_config_version: string | null;
   test_set_version: string | null;

@@ -28,6 +28,15 @@ const eventTone: Record<Candidate["event_type"], string> = {
 const labelName: Record<CandidateLabel, string> = { ANSWERABLE: "AI 답변 가능", INSUFFICIENT_EVIDENCE: "근거 부족 (이관)", OPINION: "의견 · 운영 (이관)", REJECT: "정답 근거 없음 (제외)" };
 const statusText: Record<ReviewStatus, string> = { PENDING: "검수 중", DISAGREEMENT: "불일치", APPROVED: "승인", REJECTED: "제외", MERGING: "병합 중" };
 const statLabel: Record<string, string> = { TRAIN: "학습", VALIDATION: "검증", TEST: "시험" };
+const statKey: Record<string, string> = { questions: "질문", pairs: "질문-근거 쌍", labels: "라벨", ...labelName };
+
+// 분할 통계를 [이름, 값] 줄로 편다. 묶인 값은 "라벨 · AI 답변 가능"처럼 이름을 이어 붙여 [object Object]가 찍히지 않게 한다
+function statLines(v: unknown, name = ""): [string, string][] {
+  if (typeof v === "number") return [[name || "합계", v.toLocaleString()]];
+  if (Array.isArray(v)) return v.length ? [[name, v.join(", ")]] : [];
+  if (v && typeof v === "object") return Object.entries(v).flatMap(([k, x]) => statLines(x, name ? `${name} · ${statKey[k] ?? k}` : (statKey[k] ?? k)));
+  return v == null || v === "" ? [] : [[name, String(v)]];
+}
 
 export function RemoteAdminData() {
   const router = useRouter();
@@ -125,9 +134,9 @@ function DatasetView({ datasets }: { datasets: Dataset[] | null }) {
               {splits.map(([split, v]) => (
                 <div key={split} className="rounded-2xl bg-paper p-3.5">
                   <p className="text-xs text-muted">{statLabel[split] ?? split}</p>
-                  {Object.entries(v).map(([k, n]) => (
+                  {statLines(v).map(([k, n]) => (
                     <p key={k} className="mt-1 text-sm">
-                      <b className="text-lg">{n.toLocaleString()}</b> <span className="text-muted">{k === "questions" ? "질문" : k === "pairs" ? "질문-근거 쌍" : k}</span>
+                      <b className="text-lg">{n}</b> <span className="text-muted">{k}</span>
                     </p>
                   ))}
                 </div>
