@@ -25,7 +25,7 @@ import {
   type QuestionPublic,
 } from "@/lib/api/questions";
 import { DEMO } from "@/lib/demo";
-import { flashKeptJoin, forgetJoinedSession, joinFailure, joinedSession, previewToLecture, rememberJoinedSession, type JoinFailure, type JoinedSession } from "@/lib/join";
+import { forgetJoinedSession, joinFailure, joinedSession, previewToLecture, rememberJoinedSession, type JoinFailure, type JoinedSession } from "@/lib/join";
 import { citationToSource, clockOf, mineState, questionErrorMessage } from "@/lib/questions";
 import { SESSION_CAPACITY, archiveHrefFor, cannedAnswers, discardedDrafts, demoClock, resolveCode, statusOf, liveAiQuestions, livePublicQuestions, type Lecture, type PublicQuestion, type Source, toneCycle } from "@/lib/mock";
 import { setDemo, useDemo } from "@/lib/store";
@@ -677,7 +677,7 @@ function AudienceLive() {
 // 화면 위쪽: 나가기 · 강연 상태 · 내 이름(게스트는 닉네임)
 // 나가기: 회원은 홈, 게스트는 시작 화면으로
 // guest: 실제 API는 이 기기의 입장 기록으로 판단해 넘긴다(새로고침하면 메모리의 guestName이 사라진다)
-// 왼쪽 위는 "잠깐 나가기"(참여 유지): 글자 버튼으로 두고, 나간 곳에서 "참여는 유지돼요"를 알린다(#61).
+// 왼쪽 위는 "잠깐 나가기"(참여 유지): 글자 버튼으로 두고, 나간 화면의 "참여 중인 강연" 카드로 다시 들어올 수 있다(#61).
 // 회원은 홈, 게스트는 홈이 없어 입장 화면으로 간다. 둘 다 "참여 중인 강연" 카드로 다시 들어올 수 있다.
 // 강연이 끝났으면 유지할 참여가 없으니 회원은 홈, 게스트는 처음 화면으로만 보낸다.
 // "강연 나가기"(퇴장)는 서버의 퇴장 API(Backend#11)가 생기면 여기에 붙인다
@@ -692,7 +692,6 @@ function RoomHeader({ who, badge, guest, ended = false, leave }: { who: string; 
   const home = (
     <button
       onClick={() => {
-        if (!ended) flashKeptJoin();
         // 방금 그 화면에서 왔으면 뒤로가기, 아니면 이 자리를 바꿔 끼운다. 오갈 때마다 기록이 쌓여 뒤로가기가 되풀이되지 않게(#61)
         if (previousPath() === target) router.back();
         else router.replace(target);
