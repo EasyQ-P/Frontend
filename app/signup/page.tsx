@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Sticker } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import { Button, Field, Screen, TopBar, inputCls } from "@/components/ui";
 import { signup } from "@/lib/account";
@@ -66,15 +65,10 @@ export default function Signup() {
 
   return (
     <Screen width="narrow">
-      <TopBar back="/" title="회원가입" />
+      <TopBar back="/" />
       <form onSubmit={submit} className="flex flex-1 flex-col px-6 pb-10">
         <h1 className="pt-2 text-[40px] font-extrabold leading-[1.05] tracking-[-0.05em]">
-          반가워요!{" "}
-          <Sticker size={34} rotate={12}>
-            🌱
-          </Sticker>
-          <br />
-          <span className="text-ink/35">이름부터 알려주세요</span>
+          회원가입
         </h1>
 
         <div className="mt-8 space-y-4">
