@@ -5,10 +5,12 @@ import { Sticker } from "@/components/Brand";
 import { Button, Field, Screen, TopBar, inputCls, useToast } from "@/components/ui";
 import { requestReset } from "@/lib/account";
 import { EMAIL_RE } from "@/lib/auth";
+import { useSignedInRedirect } from "@/components/SignedInRedirect";
 import { DEMO } from "@/lib/demo";
 
 // 비밀번호 재설정 요청. 가입 여부를 드러내지 않도록 없는 이메일이어도 같은 안내를 보여준다
 export default function ForgotPassword() {
+  useSignedInRedirect();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);

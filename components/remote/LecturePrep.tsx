@@ -62,8 +62,9 @@ export function RemoteLecturePrep({ id }: { id: string }) {
     Promise.all([getLecture(id), listDocuments(id)]).then(
       ([s, d]) => {
         if (stopped) return;
-        // 준비 화면은 시작 전 강연만. 진행 중이면 대시보드, 끝났으면 목록으로
+        // 준비 화면은 시작 전 강연만. 진행 중이면 대시보드, 끝났으면 리포트로(삭제된 강연만 목록으로)
         if (s.status === "LIVE") return router.replace(`/lectures/${id}/live`);
+        if (s.status === "ENDED") return router.replace(`/lectures/${id}/report`);
         if (s.status !== "DRAFT") return router.replace("/lectures");
         if (s.my_role !== "HOST") return setLoaded({ kind: "error", message: "강연자만 준비 화면을 볼 수 있어요." });
         setSession(s);
@@ -170,7 +171,7 @@ export function RemoteLecturePrep({ id }: { id: string }) {
     setBusy(true);
     try {
       await requestDeletion("SESSION", id);
-      router.push("/lectures");
+      router.replace("/lectures");
     } catch (e) {
       setBusy(false);
       setDelOpen(false);
@@ -226,7 +227,8 @@ export function RemoteLecturePrep({ id }: { id: string }) {
     try {
       await setLectureConsent(id, "STT", true);
       await updateLecture(id, s.version, { status: "LIVE" });
-      router.push(`/lectures/${id}/live`);
+      // 시작한 강연의 준비 화면은 대시보드로 바로 넘어가므로 방문 기록에서 뺀다
+      router.replace(`/lectures/${id}/live`);
     } catch (e) {
       setStarting(false);
       setSttOpen(false);

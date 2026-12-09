@@ -28,6 +28,7 @@ import { joinFailure, joinedSession, previewToLecture, rememberJoinedSession, ty
 import { citationToSource, clockOf, mineState, questionErrorMessage } from "@/lib/questions";
 import { SESSION_CAPACITY, archiveHrefFor, cannedAnswers, discardedDrafts, demoClock, resolveCode, statusOf, liveAiQuestions, livePublicQuestions, type Lecture, type PublicQuestion, type Source, toneCycle } from "@/lib/mock";
 import { setDemo, useDemo } from "@/lib/store";
+import { useQueryTab } from "@/lib/useQueryTab";
 
 // 내 질문 진행: 근거를 찾는 중 → 답변을 작성하는 중 → (답변 작성 중 표시 → 확정) 또는 강연자에게 전달됨
 type Mine = {
@@ -109,9 +110,13 @@ function RemoteAudience({ code }: { code: string }) {
   }
 
   const lecture = previewToLecture(code, remote.preview);
-  const who = `${guestName ?? (authed ? name : "게스트")}님`;
-  if (remote.preview.status === "DRAFT") return <Waiting lecture={lecture} who={who} />;
-  return <LiveEntry code={code} lecture={lecture} name={guestName ?? (authed ? name : null)} />;
+  // 게스트 닉네임은 새로고침하면 메모리에서 사라지므로 이 기기에 남긴 입장 기록에서 다시 읽는다
+  const saved = joinedSession(code);
+  const guest = saved ? saved.guest : guestName !== null;
+  const shown = guest ? (guestName ?? saved?.nickname ?? null) : authed ? name : null;
+  const who = `${shown ?? (guest ? "게스트" : "회원")}님`;
+  if (remote.preview.status === "DRAFT") return <Waiting lecture={lecture} who={who} guest={guest} />;
+  return <LiveEntry code={code} lecture={lecture} name={shown} />;
 }
 
 // 진행 중 강연: 질문 · 실시간 API는 강연 ID로 부른다. 입장할 때 이 기기에 남긴 ID를 쓰고,
@@ -125,7 +130,7 @@ function LiveEntry({ code, lecture, name }: { code: string; lecture: Lecture; na
     let stopped = false;
     participate({ code }, crypto.randomUUID()).then(
       (p) => {
-        rememberJoinedSession(code, p.session_id, p.kind);
+        rememberJoinedSession(code, p.session_id, p.kind, p.nickname);
         if (!stopped) setJoined({ sessionId: p.session_id, guest: p.kind === "GUEST" });
       },
       () => !stopped && router.replace(`/join?code=${code}`),
@@ -179,7 +184,7 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
   const router = useRouter();
   const toast = useToast();
   const showToast = toast.show;
-  const [tab, setTab] = useState<"ask" | "board" | "mine">("ask");
+  const [tab, setTab] = useQueryTab("tab", ["ask", "board", "mine"] as const, "ask");
   const [publicQs, setPublicQs] = useState<QuestionPublic[]>([]);
   const [mine, setMine] = useState<QuestionPrivate[]>([]);
   const [stages, setStages] = useState<Record<string, string>>({});
@@ -187,9 +192,25 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
   const [discarded, setDiscarded] = useState<string[]>([]);
   const [ended, setEnded] = useState(false);
   const [audience, setAudience] = useState(lecture.audience);
-  const [text, setText] = useState("");
+  // 작성 중인 질문은 이 탭에 임시 저장해 새로고침 · 실수로 나가도 남긴다. 보내면 지운다
+  const draftKey = `easyq.draft.${sid}`;
+  const [text, setText] = useState(() => {
+    try {
+      return sessionStorage.getItem(draftKey) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  useEffect(() => {
+    try {
+      if (text) sessionStorage.setItem(draftKey, text);
+      else sessionStorage.removeItem(draftKey);
+    } catch {}
+  }, [draftKey, text]);
   const [sending, setSending] = useState(false);
   const [similar, setSimilar] = useState<QuestionPublic[]>([]);
+  // 공감 요청 중인 질문. 응답 전에 또 누르면 무시한다(더블클릭으로 화면 · 서버 상태가 어긋나지 않게)
+  const voting = useRef(new Set<string>());
   const [sort, setSort] = useState<"likes" | "recent">("likes");
   const [page, setPage] = useState<"all" | number | null>("all");
   const [noteFor, setNoteFor] = useState<QuestionPublic | null>(null);
@@ -329,17 +350,20 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
 
   // 공감 (API-30) · 공감 취소 (API-31). 누르자마자 바꾸고, 실패하면 되돌린다
   async function like(q: QuestionPublic) {
-    if (ended) return;
+    if (ended || voting.current.has(q.question_id)) return;
+    voting.current.add(q.question_id);
     const on = !q.voted_by_me;
     patchPublic(q.question_id, { voted_by_me: on, vote_count: Math.max(0, q.vote_count + (on ? 1 : -1)) });
     try {
       if (on) {
         const r = await vote(sid, q.question_id);
-        patchPublic(q.question_id, { vote_count: r.vote_count });
+        patchPublic(q.question_id, { voted_by_me: true, vote_count: r.vote_count });
       } else await unvote(sid, q.question_id);
     } catch (e) {
       patchPublic(q.question_id, { voted_by_me: q.voted_by_me, vote_count: q.vote_count });
       showToast(questionErrorMessage(e), "coral");
+    } finally {
+      voting.current.delete(q.question_id);
     }
   }
 
@@ -417,6 +441,7 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
       <header className="px-5 pt-5">
         <RoomHeader
           who={who}
+          guest={isGuest}
           badge={
             <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold">
               <span className={`h-1.5 w-1.5 rounded-full ${ended ? "bg-ink/30" : "animate-pulse bg-coral"}`} />
@@ -643,8 +668,10 @@ function AudienceLive() {
 
 // 화면 위쪽: 나가기 · 강연 상태 · 내 이름(게스트는 닉네임)
 // 나가기: 회원은 홈, 게스트는 시작 화면으로
-function RoomHeader({ who, badge }: { who: string; badge: React.ReactNode }) {
-  const isGuest = useDemo().guestName !== null;
+// guest: 실제 API는 이 기기의 입장 기록으로 판단해 넘긴다(새로고침하면 메모리의 guestName이 사라진다)
+function RoomHeader({ who, badge, guest }: { who: string; badge: React.ReactNode; guest?: boolean }) {
+  const demoGuest = useDemo().guestName !== null;
+  const isGuest = guest ?? demoGuest;
   return (
     <div className="flex items-center justify-between gap-2">
       <RoundButton href={isGuest ? "/" : "/home"} icon="back" label="나가기" />
@@ -658,12 +685,13 @@ function RoomHeader({ who, badge }: { who: string; badge: React.ReactNode }) {
 }
 
 // 강연 대기 (DRAFT). 강연자가 시작하면 같은 주소에서 질문 화면으로 바뀐다
-function Waiting({ lecture, who }: { lecture: Lecture; who: string }) {
+function Waiting({ lecture, who, guest }: { lecture: Lecture; who: string; guest?: boolean }) {
   return (
     <Screen>
       <header className="px-5 pt-5">
         <RoomHeader
           who={who}
+          guest={guest}
           badge={
             <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold">
               <span className="h-1.5 w-1.5 rounded-full bg-honey" /> 시작 전

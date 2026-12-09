@@ -15,6 +15,7 @@ import { listQuestions, type QuestionPrivate } from "@/lib/api/questions";
 import { deleteDocument, getStatistics, getSummary, requestDeletion, type Statistics, type Summary } from "@/lib/api/records";
 import { lectureErrorMessage, sessionToLecture } from "@/lib/lectures";
 import type { EndReason } from "@/lib/mock";
+import { useQueryTab } from "@/lib/useQueryTab";
 
 const SUMMARY_POLL_MS = 10_000;
 
@@ -31,7 +32,7 @@ export function RemoteLectureReport({ id }: { id: string }) {
   const showToast = toast.show;
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [tab, setTab] = useState<"note" | "public" | "stats">("note");
+  const [tab, setTab] = useQueryTab("tab", ["note", "public", "stats"] as const, "note");
   const [removingDoc, setRemovingDoc] = useState<SessionDocument | null>(null);
   const [del, setDel] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,7 +124,7 @@ export function RemoteLectureReport({ id }: { id: string }) {
     setBusy(true);
     try {
       await requestDeletion("SESSION", id);
-      router.push("/lectures");
+      router.replace("/lectures");
     } catch (e) {
       setBusy(false);
       setDel(false);

@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, Logo } from "./Brand";
 import { Icon, type IconName } from "./Icon";
+import { canGoBack } from "./NavHistory";
+import { DEMO } from "@/lib/demo";
 import { useDemo } from "@/lib/store";
 
 // ── 화면 틀 ───────────────────────────────────────
@@ -42,10 +44,19 @@ export function Screen({
   );
 }
 
+// 메뉴의 계정 자리: 서버 세션 확인 전(pending)에는 비워 두고, 로그인 전 · 게스트면(out) 프로필 대신 "로그인"
+function useAccountState(): "pending" | "in" | "out" {
+  const { authed, checked } = useDemo();
+  if (DEMO) return "in";
+  if (!checked) return "pending";
+  return authed ? "in" : "out";
+}
+
 // 데스크톱 상단 내비게이션 (모바일에서는 BottomNav)
 function TopNav({ dark }: { dark: boolean }) {
   const path = usePathname();
   const { name } = useDemo();
+  const account = useAccountState();
   return (
     <header className={`z-30 hidden shrink-0 border-b md:block ${dark ? "border-white/10" : "border-line bg-paper/90 backdrop-blur"}`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-6">
@@ -69,16 +80,24 @@ function TopNav({ dark }: { dark: boolean }) {
             );
           })}
         </nav>
-        <Link
-          href="/me"
-          aria-label="내 정보"
-          className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold transition-colors ${
-            path.startsWith("/me") ? (dark ? "bg-white text-ink" : "bg-ink text-white") : dark ? "bg-white/10 hover:bg-white/15" : "bg-white hover:bg-white/80"
-          }`}
-        >
-          <Avatar name={name} size={32} className="!ring-0" />
-          {name}
-        </Link>
+        {account === "out" ? (
+          <Link href="/login" className={`flex h-10 items-center rounded-full px-4 text-sm font-semibold ${dark ? "bg-white text-ink" : "bg-ink text-white"}`}>
+            로그인
+          </Link>
+        ) : account === "in" ? (
+          <Link
+            href="/me"
+            aria-label="내 정보"
+            className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold transition-colors ${
+              path.startsWith("/me") ? (dark ? "bg-white text-ink" : "bg-ink text-white") : dark ? "bg-white/10 hover:bg-white/15" : "bg-white hover:bg-white/80"
+            }`}
+          >
+            <Avatar name={name} size={32} className="!ring-0" />
+            {name}
+          </Link>
+        ) : (
+          <span className="h-10 w-24" />
+        )}
       </div>
     </header>
   );
@@ -95,6 +114,7 @@ const navItems: { href: string; label: string; icon: IconName }[] = [
 export function BottomNav() {
   const path = usePathname();
   const { name } = useDemo();
+  const account = useAccountState();
   return (
     <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex md:hidden justify-center gap-2 bg-gradient-to-t from-paper via-paper/80 to-transparent px-4 pb-6 pt-8">
       <ul className="pointer-events-auto flex items-center gap-1 rounded-full bg-white p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
@@ -113,24 +133,33 @@ export function BottomNav() {
           );
         })}
       </ul>
-      <Link
-        href="/me"
-        aria-label="내 정보"
-        className={`pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full bg-white shadow-[0_8px_24px_rgba(0,0,0,0.10)] ${path.startsWith("/me") ? "ring-2 ring-ink" : ""}`}
-      >
-        <Avatar name={name} size={48} className="!ring-0" />
-      </Link>
+      {account === "out" ? (
+        <Link href="/login" className="pointer-events-auto flex h-[60px] items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
+          로그인
+        </Link>
+      ) : (
+        <Link
+          href="/me"
+          aria-label="내 정보"
+          className={`pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full bg-white shadow-[0_8px_24px_rgba(0,0,0,0.10)] ${path.startsWith("/me") ? "ring-2 ring-ink" : ""} ${account === "pending" ? "invisible" : ""}`}
+        >
+          <Avatar name={name} size={48} className="!ring-0" />
+        </Link>
+      )}
     </nav>
   );
 }
 
+// back: 앱 안에서 이동해 왔으면 실제 뒤로가기(router.back), 주소로 바로 들어와 이전 화면이 없으면 그 주소로 바꿔 끼운다(replace).
+// push로 이동하면 "<" 뒤 브라우저 뒤로가기가 방금 떠난 화면으로 되돌아오는 왕복이 생긴다. back={true}는 이전 화면이 없으면 처음 화면으로
 export function TopBar({ title, back, right, light = false }: { title?: string; back?: string | true; right?: React.ReactNode; light?: boolean }) {
   const router = useRouter();
+  const goBack = () => (canGoBack() ? router.back() : router.replace(back === true ? "/" : (back ?? "/")));
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 px-5">
       {back && (
         <button
-          onClick={() => (back === true ? router.back() : router.push(back))}
+          onClick={goBack}
           className={`flex h-10 w-10 items-center justify-center rounded-full ${light ? "bg-white/15 text-white" : "bg-sand/80 backdrop-blur hover:bg-sand"}`}
           aria-label="뒤로"
         >
@@ -298,7 +327,41 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 export const inputCls =
   "w-full rounded-2xl bg-white px-4 py-3.5 text-[15px] outline-none ring-1 ring-inset ring-line transition-shadow placeholder:text-ink/30 focus:ring-2 focus:ring-ink";
 
+// 팝업이 열린 채 뒤로가기를 누르면 페이지를 떠나지 않고 팝업만 닫는다(모바일 습관).
+// 열 때 같은 주소의 기록을 하나 쌓고, 뒤로가기(popstate)가 오면 닫는다. 버튼 · 바깥 클릭으로 닫으면 쌓아 둔 기록을 뺀다.
+// 팝업째 화면이 사라지는 경우(다른 화면으로 이동)는 건드리지 않는다. 이동과 history.back()이 겹치지 않게 하려는 것
+export function useBackToClose(open: boolean, onClose: () => void) {
+  const entry = useRef<string | null>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    if (open && !entry.current) {
+      const id = Math.random().toString(36).slice(2);
+      entry.current = id;
+      window.history.pushState({ ...window.history.state, __easyqModal: id }, "");
+    } else if (!open && entry.current) {
+      const id = entry.current;
+      entry.current = null;
+      // 한 팝업을 닫으며 바로 다른 팝업을 열면(재인증 → 탈퇴) 새 팝업이 이미 기록을 쌓았으므로 빼지 않는다
+      setTimeout(() => window.history.state?.__easyqModal === id && window.history.back(), 0);
+    }
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onPop = () => {
+      if (!entry.current) return;
+      entry.current = null;
+      close.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [open]);
+}
+
 export function Modal({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: React.ReactNode; title?: string }) {
+  useBackToClose(open, onClose);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();

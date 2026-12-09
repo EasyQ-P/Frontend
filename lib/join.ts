@@ -82,7 +82,8 @@ export function joinFailure(e: unknown): JoinFailure {
 // 질문 · 실시간 API가 강연 ID로 부르기 때문이다. 접근 권한은 아니다(권한은 서버의 쿠키로 확인한다)
 const JOINED_KEY = "easyq.joined";
 
-export type JoinedSession = { sessionId: string; guest: boolean };
+/** nickname: 게스트 닉네임. 새로고침해도 "게스트님"이 아니라 입력한 닉네임으로 보이게 남긴다 */
+export type JoinedSession = { sessionId: string; guest: boolean; nickname?: string | null; at?: number };
 
 function readJoined(): Record<string, JoinedSession> {
   try {
@@ -92,14 +93,27 @@ function readJoined(): Record<string, JoinedSession> {
   }
 }
 
-export function rememberJoinedSession(code: string, sessionId: string, kind: "MEMBER" | "GUEST") {
+export function rememberJoinedSession(code: string, sessionId: string, kind: "MEMBER" | "GUEST", nickname?: string | null) {
   try {
-    // 오래된 코드가 쌓이지 않게 최근 20개만 둔다
-    const entries = Object.entries({ ...readJoined(), [code.toUpperCase()]: { sessionId, guest: kind === "GUEST" } }).slice(-20);
+    const key = code.toUpperCase();
+    const all = readJoined();
+    const prev = all[key];
+    delete all[key];
+    // 다시 들어온 강연은 맨 뒤(최근)로 옮기고, 오래된 코드가 쌓이지 않게 최근 20개만 둔다
+    const entry: JoinedSession = { sessionId, guest: kind === "GUEST", nickname: kind === "GUEST" ? (nickname ?? (prev?.sessionId === sessionId ? prev.nickname : null) ?? null) : null, at: Date.now() };
+    const entries = Object.entries({ ...all, [key]: entry }).slice(-20);
     localStorage.setItem(JOINED_KEY, JSON.stringify(Object.fromEntries(entries)));
   } catch {
     // 저장소를 못 쓰면(사생활 보호 모드 등) 다음 방문 때 입장을 한 번 더 확인한다
   }
+}
+
+/** 이 기기에서 입장한 강연 코드, 최근 순 */
+export function joinedCodes(): { code: string; session: JoinedSession }[] {
+  return Object.entries(readJoined())
+    .filter(([, j]) => j && typeof j.sessionId === "string")
+    .map(([code, session]) => ({ code, session }))
+    .reverse();
 }
 
 export function joinedSession(code: string): JoinedSession | null {

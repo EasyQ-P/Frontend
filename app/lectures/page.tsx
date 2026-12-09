@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bubble, Sticker } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import { Button, Empty, PageTitle, RoundButton, Screen, StatusPill, Tabs } from "@/components/ui";
@@ -13,6 +13,7 @@ import { DEMO } from "@/lib/demo";
 import { lectureErrorMessage, sessionToLecture } from "@/lib/lectures";
 import { lectures, logStats, questionLogs, statusOf, type Lecture, type LectureStatus } from "@/lib/mock";
 import { useDemo } from "@/lib/store";
+import { hasQuery, useQueryTab } from "@/lib/useQueryTab";
 
 // 데모는 목업 강연, 실제 API는 내가 연 강연(API-14 scope=hosted)
 export default function LecturesPage() {
@@ -21,9 +22,13 @@ export default function LecturesPage() {
 
 type Loaded = { kind: "loading" } | { kind: "ok"; list: Lecture[]; total: number } | { kind: "error"; message: string } | { kind: "guest" };
 
+const lectureTabs = ["live", "ready", "ended"] as const;
+
 function RemoteLectures() {
   const router = useRouter();
-  const [tab, setTab] = useState<LectureStatus>("ready");
+  // 고른 탭은 주소(?tab=)에 남긴다. 주소에 없으면 진행 중 → 예정 → 지난 강연 중 비어 있지 않은 첫 탭
+  const [tab, setTab, tabReady] = useQueryTab<LectureStatus>("tab", lectureTabs, "ready");
+  const picked = useRef(false);
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
 
   useEffect(() => {
@@ -45,6 +50,14 @@ function RemoteLectures() {
 
   const all = loaded.kind === "ok" ? loaded.list : [];
   const list = all.filter((l) => l.status === tab);
+
+  useEffect(() => {
+    if (picked.current || !tabReady || loaded.kind !== "ok") return;
+    picked.current = true;
+    if (hasQuery("tab")) return;
+    const first = lectureTabs.find((t) => loaded.list.some((l) => l.status === t));
+    if (first && first !== tab) setTab(first);
+  }, [tabReady, loaded, tab, setTab]);
 
   return (
     <Screen nav>

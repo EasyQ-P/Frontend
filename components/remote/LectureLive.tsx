@@ -47,9 +47,10 @@ export function RemoteLectureLive({ id }: { id: string }) {
         (s) => {
           if (stopped) return;
           if (s.status === "DRAFT") return router.replace(`/lectures/${id}`);
+          // 끝난 강연은 리포트로(삭제된 강연만 목록으로). 뒤로가기 · 북마크로 와도 같은 목록이 반복되지 않게 replace
           if (s.status !== "LIVE") {
             showToast("강연이 끝났어요");
-            return router.replace("/lectures");
+            return router.replace(s.status === "ENDED" ? `/lectures/${id}/report` : "/lectures");
           }
           if (s.my_role !== "HOST") return setLoaded({ kind: "error", message: "강연자만 대시보드를 볼 수 있어요." });
           setLoaded({ kind: "ok", session: s });
@@ -87,7 +88,8 @@ export function RemoteLectureLive({ id }: { id: string }) {
     setEnding(true);
     try {
       await updateLecture(id, s.version, { status: "ENDED" });
-      router.push("/lectures");
+      // 방금 끝낸 강연의 리포트로. 진행 화면은 방문 기록에서 뺀다
+      router.replace(`/lectures/${id}/report`);
     } catch (e) {
       setEnding(false);
       setEndOpen(false);
@@ -132,7 +134,7 @@ export function RemoteLectureLive({ id }: { id: string }) {
           onSession={(patch) => setLoaded((l) => (l.kind === "ok" ? { kind: "ok", session: { ...l.session, ...patch } } : l))}
           onEnded={() => {
             showToast("강연이 끝났어요");
-            router.replace("/lectures");
+            router.replace(`/lectures/${id}/report`);
           }}
           toast={showToast}
         />

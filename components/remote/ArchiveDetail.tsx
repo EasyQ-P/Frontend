@@ -17,6 +17,7 @@ import { getSummary, requestDeletion, type Summary } from "@/lib/api/records";
 import { lectureErrorMessage, sessionToLecture } from "@/lib/lectures";
 import { ORIGINAL_KEEP_DAYS } from "@/lib/mock";
 import { citationToSource, questionErrorMessage, summaryToNote } from "@/lib/questions";
+import { useQueryTab } from "@/lib/useQueryTab";
 
 // 요약 노트를 만드는 중이면 다시 묻는 간격
 const SUMMARY_POLL_MS = 10_000;
@@ -32,7 +33,7 @@ export function RemoteArchiveDetail({ id }: { id: string }) {
   const showToast = toast.show;
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [tab, setTab] = useState<"note" | "mine" | "all">("note");
+  const [tab, setTab] = useQueryTab("tab", ["note", "mine", "all"] as const, "note");
   const [noteFor, setNoteFor] = useState<QuestionPublic | null>(null);
   const [confirm, setConfirm] = useState<null | { kind: "one"; q: QuestionPrivate } | { kind: "all" }>(null);
   const [deleting, setDeleting] = useState(false);
