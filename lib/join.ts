@@ -117,6 +117,18 @@ export function forgetJoinedSession(code: string) {
   } catch {}
 }
 
+/**
+ * 게스트로 입장한 기록(guest)만 지운다. 이 브라우저에서 회원으로 로그인하면 게스트 쿠키는 덮어써지고, 로그아웃하면 회원 쿠키도 사라져
+ * 예전 게스트 기록은 더는 맞지 않는다. 그대로 두면 회원인데도 게스트 닉네임 · 게스트 버튼으로 그려진다(#69)
+ */
+export function forgetGuestSessions() {
+  try {
+    const all = readJoined();
+    const kept = Object.fromEntries(Object.entries(all).filter(([, j]) => !j?.guest));
+    if (Object.keys(kept).length !== Object.keys(all).length) localStorage.setItem(JOINED_KEY, JSON.stringify(kept));
+  } catch {}
+}
+
 /** 이 기기에서 입장한 강연 코드, 최근 순 */
 export function joinedCodes(): { code: string; session: JoinedSession }[] {
   return Object.entries(readJoined())

@@ -8,6 +8,7 @@ import { Button, Field, Screen, TopBar, inputCls } from "@/components/ui";
 import { login, type LoginField } from "@/lib/auth";
 import { useSignedInRedirect } from "@/components/SignedInRedirect";
 import { DEMO } from "@/lib/demo";
+import { forgetGuestSessions } from "@/lib/join";
 import { setDemo, useDemo } from "@/lib/store";
 
 // useSearchParams는 Suspense 안에서만 쓸 수 있다
@@ -43,6 +44,8 @@ function Login() {
     if (!res.ok && "unverified" in res && res.unverified) return router.push(`/verify?email=${encodeURIComponent(email.trim())}`);
     if (!res.ok) return setError(res);
     setError(null);
+    // 이 브라우저의 예전 게스트 입장 기록은 회원 로그인으로 쓸모가 없어진다(#69)
+    forgetGuestSessions();
     setDemo({ name: res.name, authed: true, checked: true, loginAt: Date.now() });
     // replace: 뒤로가기로 로그인 화면이 다시 나오지 않게
     router.replace(next);
