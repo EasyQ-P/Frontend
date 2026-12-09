@@ -11,7 +11,8 @@ import { useDemo } from "@/lib/store";
 
 // 참여 중인 강연으로 다시 들어가는 카드.
 // - 회원: 참여 목록(API-14 joined)의 시작 전 · 진행 중 강연과 그 입장 코드(Backend#9)로 만든다. 기기 · 브라우저와 관계없이 같다.
-//   참여 목록에는 나간 강연(API-66)도 남고 내 참가 상태가 없어서, 입장 확인(API-18)의 already_joined로 한 번 더 거른다
+//   참여 목록에는 나간 강연(API-66)도 남는다. 내 참가 상태(my_participation_status)가 오면 ACTIVE만 쓰고(입장 확인 없이 목록 한 번),
+//   아직 안 오는 백엔드면 입장 확인(API-18)의 already_joined로 한 번 더 거른다
 // - 게스트: 계정이 없어 이 브라우저의 입장 기록(easyq.joined) 최근 몇 개를 입장 확인(API-18)으로 다시 본다
 const GUEST_MAX = 3;
 
@@ -39,7 +40,13 @@ export function OngoingJoined({ className = "" }: { className?: string }) {
       ).then((list) => list.filter((x): x is Item => x !== null));
     const load: Promise<Item[]> = authed
       ? listJoinedLectures().then(
-          (r) => stillIn(r.items.filter((s) => (s.status === "LIVE" || s.status === "DRAFT") && s.join_code).map((s) => s.join_code!.toUpperCase())),
+          (r) => {
+            const open = r.items.filter((s) => (s.status === "LIVE" || s.status === "DRAFT") && s.join_code);
+            const known = open.filter((s) => s.my_participation_status !== undefined);
+            if (known.length === open.length)
+              return open.filter((s) => s.my_participation_status === "ACTIVE").map((s): Item => ({ code: s.join_code!.toUpperCase(), title: s.title, host: s.host_display_name, live: s.status === "LIVE" }));
+            return stillIn(open.map((s) => s.join_code!.toUpperCase()));
+          },
           () => [],
         )
       : stillIn(

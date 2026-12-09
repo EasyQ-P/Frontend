@@ -9,7 +9,8 @@ import { Button, Field, Screen, inputCls } from "@/components/ui";
 import { adminAccount } from "@/lib/admin";
 import { login, type LoginField } from "@/lib/auth";
 import { DEMO } from "@/lib/demo";
-import { restoreAdmin, setAdmin, useDemo } from "@/lib/store";
+import { restoreSession } from "@/lib/api/auth";
+import { applyServerSession, restoreAdmin, setAdmin, useDemo } from "@/lib/store";
 
 // useSearchParams는 Suspense 안에서만 쓸 수 있다
 export default function AdminLoginPage() {
@@ -26,10 +27,32 @@ function AdminLogin() {
   const nextParam = useSearchParams().get("next");
   const next = nextParam?.startsWith("/admin") && !nextParam.startsWith("/admin/login") ? nextParam : "/admin";
   const { admin } = useDemo();
-  // 이미 로그인한 관리자면 폼 없이 관리자 화면으로 (replace: 로그인 화면을 기록에 남기지 않는다)
+  // 이미 로그인한 관리자면 폼 없이 관리자 화면으로 (replace: 로그인 화면을 기록에 남기지 않는다).
+  // 실제 API는 뒤로가기로 열려도 서버 세션(API-09)을 확인한다. 브라우저에 남은 관리자 표시만 믿으면 서버 세션과 어긋나
+  // 로그아웃된 것처럼 보이는데 세션이 살아 있는 일이 생긴다(#70). 관리자가 아니거나 세션이 없으면 남은 표시를 지우고 폼을 보인다
   useEffect(() => {
-    if (admin || restoreAdmin()) router.replace(next);
-  }, [admin, next, router]);
+    if (DEMO) {
+      if (admin || restoreAdmin()) router.replace(next);
+      return;
+    }
+    let stopped = false;
+    restoreSession().then(
+      (user) => {
+        if (stopped) return;
+        applyServerSession(user);
+        if (user?.role === "ADMIN") {
+          setAdmin(user.email);
+          router.replace(next);
+        } else if (admin) setAdmin(null);
+      },
+      () => {},
+    );
+    return () => {
+      stopped = true;
+    };
+    // 처음 한 번만 확인한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [next, router]);
   // 데모 모드에서는 시연용 관리자 계정을 미리 채운다
   const [email, setEmail] = useState(DEMO ? adminAccount.email : "");
   const [pw, setPw] = useState("");

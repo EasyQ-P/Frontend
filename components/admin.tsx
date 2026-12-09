@@ -10,7 +10,7 @@ import { getDeployments } from "@/lib/api/admin";
 import { adminLoginHref } from "@/lib/adminApi";
 import { DEMO } from "@/lib/demo";
 import { logout } from "@/lib/auth";
-import { restoreAdmin, setAdmin, setDemo, useDemo } from "@/lib/store";
+import { applyServerSession, restoreAdmin, setAdmin, setDemo, useDemo } from "@/lib/store";
 
 // ── 관리자 화면 틀 ────────────────────────────────
 
@@ -46,6 +46,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   async function signOut() {
     await logout();
     setAdmin(null);
+    // 서버 세션이 닫혔으니 화면의 로그인 상태도 지운다(관리자 세션이 회원 화면에 남지 않게)
+    if (!DEMO) applyServerSession(null);
     // replace: 로그아웃 뒤 뒤로가기로 관리자 화면 주소에 갔다가 다시 로그인으로 튕기지 않게
     router.replace("/admin/login");
   }

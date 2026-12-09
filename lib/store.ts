@@ -3,6 +3,7 @@
 // 페이지 이동 사이에 유지되는 데모 상태 (새로고침하면 초기화, 관리자 로그인만 탭 단위로 유지).
 import { useSyncExternalStore } from "react";
 import { DEMO } from "./demo";
+import { forgetGuestSessions } from "./join";
 import { me, type EndReason } from "./mock";
 import type { LabelKind } from "./admin";
 
@@ -119,9 +120,11 @@ export function restoreMember() {
 export function applyServerSession(user: { display_name: string; role: "MEMBER" | "ADMIN" } | null) {
   if (!user) {
     // 이름도 지운다. 남겨 두면 로그아웃 · 게스트 전환 뒤에도 이전 회원 이름이 상단 메뉴 · 내 정보에 보인다
+    if (state.authed) forgetGuestSessions();
     setDemo({ authed: false, loginAt: 0, isAdmin: false, name: "", checked: true });
     return;
   }
+  forgetGuestSessions();
   setDemo({ checked: true, authed: true, name: user.display_name, isAdmin: user.role === "ADMIN", loginAt: state.loginAt || savedMember()?.loginAt || 0 });
 }
 
@@ -133,7 +136,8 @@ export function setAdmin(email: string | null) {
     if (email) sessionStorage.setItem(ADMIN_KEY, email);
     else sessionStorage.removeItem(ADMIN_KEY);
   } catch {}
-  setDemo(email ? { admin: email } : { admin: null, isAdmin: false });
+  // 실제 서비스의 관리자 로그인은 서버 세션이 관리자(ADMIN)라는 뜻이다. 회원 화면이 이를 알고 막는다(#70)
+  setDemo(email ? (DEMO ? { admin: email } : { admin: email, isAdmin: true, authed: true, checked: true }) : { admin: null, isAdmin: false });
 }
 
 export function restoreAdmin() {

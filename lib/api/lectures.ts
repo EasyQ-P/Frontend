@@ -58,7 +58,14 @@ export function listHostedLectures(status?: "DRAFT" | "LIVE" | "ENDED", cursor?:
 }
 
 /** API-14 내가 청중으로 참여해 보관함에 둔 강연 (q: 강연명 · 강연자 검색) */
-export type JoinedSession = Session & { my_question_count: number };
+export type JoinedSession = Session & {
+  my_question_count: number;
+  /**
+   * 내 참가 상태. ACTIVE 참여 중 · LEFT 강연 나가기(API-66)로 나감(같은 join_code로 다시 입장 가능) · REVOKED 동의 철회.
+   * 보관함은 상태와 관계없이 다 보여 주고, "참여 중인 강연" 카드는 진행 중이면서 ACTIVE일 때만. 백엔드 반영 전에는 없다
+   */
+  my_participation_status?: "ACTIVE" | "LEFT" | "REVOKED";
+};
 export function listJoinedLectures(q?: string, cursor?: string) {
   return api.get<Paginated<JoinedSession>>("/sessions", { query: { scope: "joined", q: q?.trim() || undefined, cursor, limit: 100 } });
 }
