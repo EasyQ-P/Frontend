@@ -113,11 +113,13 @@ function RemoteAudience({ code }: { code: string }) {
   }
 
   const lecture = previewToLecture(code, remote.preview);
-  // 회원으로 로그인되어 있으면(서버 세션) 이 기기에 남은 게스트 기록과 상관없이 회원이다.
-  // 게스트 닉네임은 새로고침하면 메모리에서 사라지므로, 로그인하지 않은 경우에만 입장 기록에서 다시 읽는다
+  // 입장 확인이 주는 me(현재 쿠키의 참가 정보)가 있으면 이름 · 게스트 여부는 서버 값이다(Backend#14).
+  // 아직 안 오는 백엔드면: 회원으로 로그인되어 있으면(서버 세션) 이 기기에 남은 게스트 기록과 상관없이 회원이고,
+  // 게스트 닉네임은 새로고침하면 메모리에서 사라지므로 로그인하지 않은 경우에만 입장 기록에서 다시 읽는다
   const saved = joinedSession(code);
-  const guest = authed ? false : saved ? saved.guest : guestName !== null;
-  const shown = guest ? (guestName ?? saved?.nickname ?? null) : authed ? name : null;
+  const me = remote.preview.me;
+  const guest = me ? me.kind === "GUEST" : authed ? false : saved ? saved.guest : guestName !== null;
+  const shown = me ? me.nickname : guest ? (guestName ?? saved?.nickname ?? null) : authed ? name : null;
   const who = `${shown ?? (guest ? "게스트" : "회원")}님`;
   if (remote.preview.status === "DRAFT") return <Waiting lecture={lecture} who={who} guest={guest} />;
   return <LiveEntry code={code} lecture={lecture} name={shown} guest={guest} />;

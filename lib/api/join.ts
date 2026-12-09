@@ -12,8 +12,13 @@ export type JoinPreview = {
   participant_count: number;
   capacity: number;
   is_full: boolean;
-  /** 로그인한 회원 · 기존 게스트가 이미 참가했으면 true */
+  /** 로그인한 회원 · 기존 게스트가 이미 참가했으면 true (me !== null과 같은 값) */
   already_joined: boolean;
+  /**
+   * 지금 쿠키로 이 강연에 참여 중이면 그 참가 정보, 아니면 null(참여 전 · 나감 · 동의 철회 · 강연자 본인).
+   * 화면의 이름 · 게스트 여부는 이 값으로 정한다. 백엔드 반영 전에는 없다(Backend#14, 2026-12-09)
+   */
+  me?: { participant_id: string; session_id: string; kind: "MEMBER" | "GUEST"; nickname: string | null } | null;
 };
 
 export type Participation = {
