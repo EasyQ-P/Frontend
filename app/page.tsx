@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Avatar, Bubble, Logo, Sticker } from "@/components/Brand";
+import { SignedInRedirect } from "@/components/SignedInRedirect";
 import { Button, Screen } from "@/components/ui";
 
 export default function Splash() {
   return (
     <Screen width="wide">
+      <SignedInRedirect />
       <div className="flex flex-1 flex-col px-5 pb-8 pt-10 md:px-8 md:pb-12">
         <div className="flex items-center justify-between">
           <Logo className="text-[22px]" />

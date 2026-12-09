@@ -8,6 +8,8 @@ import { QrScanner, type ScanError } from "@/components/QrScanner";
 import { Button, PageTitle, Screen, StatusPill, TopBar, inputCls } from "@/components/ui";
 import { ApiError, setCsrfToken } from "@/lib/api/client";
 import { getJoinPreview, participate, type JoinPreview } from "@/lib/api/join";
+import { listHostedLectures } from "@/lib/api/lectures";
+import { OngoingJoined } from "@/components/remote/OngoingJoined";
 import { DEMO } from "@/lib/demo";
 import { joinFailure, previewToLecture, rememberJoinedSession } from "@/lib/join";
 import { LEARN_CONSENT_TEXT, SESSION_CAPACITY, me, archiveHrefFor, resolveCode, statusOf, type Lecture, type LectureStatus } from "@/lib/mock";
@@ -46,10 +48,18 @@ function Join() {
   }
 
   // QR · 링크(/live/코드)로 들어오면 코드를 채운 채 입장 절차(누구로 · 동의)부터 시작한다
-  const fromQr = useSearchParams().get("code")?.toUpperCase() ?? "";
+  const params = useSearchParams();
+  const fromQr = params.get("code")?.toUpperCase() ?? "";
+  // 로그인하러 갔다 돌아온 회원 입장(member=1): 강연 확인이 끝나면 "회원으로 입장"을 한 번 더 누르지 않아도 바로 들어간다
+  const autoMember = params.get("member") === "1";
+  const autoTried = useRef(false);
   // 데모는 목업에서 바로 찾고, 실제 API는 아래 effect에서 API-18로 확인한다
   const [initial] = useState(() => (DEMO && fromQr ? evaluate(fromQr) : { lecture: null, error: "" }));
-  const [step, setStep] = useState<Step>(initial.lecture ? "who" : "code");
+  const [step, setStepState] = useState<Step>(initial.lecture ? "who" : "code");
+  // 새로고침해도 게스트 입장 단계로 돌아오도록 첫 확인 때 한 번만 주소의 step을 따른다
+  const restoreGuest = useRef(params.get("step") === "guest");
+  // 이미 확인한 코드. 주소에 코드를 적으면 fromQr가 바뀌어 같은 확인을 다시 부르지 않게 한다
+  const looked = useRef<string | null>(null);
   const [code, setCode] = useState(fromQr);
   const [error, setError] = useState(initial.error);
   const [lecture, setLecture] = useState<Lecture | null>(initial.lecture);
@@ -63,12 +73,28 @@ function Join() {
   const [busy, setBusy] = useState(!DEMO && !!fromQr);
   const [joinError, setJoinError] = useState("");
   const [consentAgain, setConsentAgain] = useState(false);
+  // 내가 연 강연의 QR로 들어온 경우. 닉네임 · 동의까지 마친 뒤에야 막히지 않게 첫 화면에서 내 강연으로 안내한다
+  const [own, setOwn] = useState<{ id: string; live: boolean } | null>(null);
   // 같은 입장 요청을 다시 보낼 때(연결 실패 · 503)만 같은 Idempotency-Key를 쓴다 → 같은 참가자로 이어진다
   const attempt = useRef<{ body: string; key: string } | null>(null);
+
+  // 단계와 강연 코드를 주소에 남긴다(replaceState: 방문 기록은 쌓지 않는다). 첫 단계로 돌아가면 지운다
+  function setStep(next: Step, target = code) {
+    setStepState(next);
+    if (DEMO) return;
+    const url = new URL(window.location.href);
+    if (next === "code") url.searchParams.delete("code");
+    else url.searchParams.set("code", target.trim().toUpperCase());
+    if (next === "guest") url.searchParams.set("step", "guest");
+    else url.searchParams.delete("step");
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  }
 
   // 입장 코드 확인 결과 (API-18)
   function showPreview(target: string, preview: JoinPreview) {
     setBusy(false);
+    // 이미 입장한 강연이면 입장 선택 없이 질문 화면으로 (replace: 이 화면은 방문 기록에 남기지 않는다)
+    if (preview.already_joined && !DEMO) return router.replace(`/live/${target}`);
     if (preview.is_full && !preview.already_joined) {
       setError(`정원(${preview.capacity}명)이 가득 찬 강연이에요. 자리가 나면 다시 들어와 주세요.`);
       return setStep("code");
@@ -78,8 +104,28 @@ function Join() {
     setConsentAgain(false);
     setCode(target);
     setLecture(previewToLecture(target, preview));
-    setStep("who");
+    looked.current = target;
+    setStep(restoreGuest.current ? "guest" : "who", target);
+    restoreGuest.current = false;
   }
+
+  // 입장 코드는 강연자에게만 오므로(API-14 hosted), 내 강연 목록에 같은 코드가 있으면 내가 연 강연이다.
+  // QR로 바로 열면 로그인 확인(API-09)이 강연 확인보다 늦게 끝날 수 있어 둘 다 끝난 뒤에 본다
+  const ownCode = !DEMO && authed && lecture ? code.trim().toUpperCase() : "";
+  useEffect(() => {
+    if (!ownCode) return;
+    let stopped = false;
+    listHostedLectures().then(
+      (r) => {
+        const mine = r.items.find((s) => s.join_code?.toUpperCase() === ownCode && (s.status === "DRAFT" || s.status === "LIVE"));
+        if (!stopped) setOwn(mine ? { id: mine.session_id, live: mine.status === "LIVE" } : null);
+      },
+      () => {},
+    );
+    return () => {
+      stopped = true;
+    };
+  }, [ownCode]);
 
   function showLookupError(e: unknown) {
     setBusy(false);
@@ -97,7 +143,7 @@ function Join() {
 
   // QR · 링크로 들어온 첫 화면 (실제 API). 결과는 응답 콜백에서 반영한다
   useEffect(() => {
-    if (DEMO || !fromQr) return;
+    if (DEMO || !fromQr || looked.current === fromQr) return;
     let stopped = false;
     getJoinPreview(fromQr).then(
       (p) => !stopped && showPreview(fromQr, p),
@@ -111,8 +157,9 @@ function Join() {
   // 입장 (API-19)
   async function join(asGuest: boolean, serviceConsent = false) {
     const c = code.trim().toUpperCase();
-    const loginNext = `/login?next=${encodeURIComponent(`/join?code=${c}`)}`;
-    if (!asGuest && !authed) return router.push(loginNext);
+    // 로그인 화면도 입장 화면 자리를 바꿔 끼운다(replace). 로그인 → 입장까지 끝나면 뒤로가기에 입장 · 로그인 화면이 남지 않는다
+    const loginNext = `/login?next=${encodeURIComponent(`/join?code=${c}&member=1`)}`;
+    if (!asGuest && !authed) return router.replace(loginNext);
     const body = JSON.stringify({ c, asGuest, nick: nick.trim(), learn: agree.learn, serviceConsent });
     const key = attempt.current?.body === body ? attempt.current.key : crypto.randomUUID();
     setBusy(true);
@@ -125,15 +172,15 @@ function Join() {
         setCsrfToken(null);
         applyServerSession(null);
       }
-      rememberJoinedSession(c, p.session_id, p.kind);
+      rememberJoinedSession(c, p.session_id, p.kind, p.kind === "GUEST" ? (p.nickname ?? nick.trim()) : null);
       setDemo({ guestName: p.kind === "GUEST" ? (p.nickname ?? nick.trim()) : null, joinedCode: c });
-      router.push(`/live/${c}`);
+      router.replace(`/live/${c}`);
     } catch (e) {
       const retryable = !(e instanceof ApiError) || e.retryable || e.status >= 500;
       attempt.current = retryable ? { body, key } : null;
       const f = joinFailure(e);
       setBusy(false);
-      if (f.relogin) return router.push(loginNext);
+      if (f.relogin) return router.replace(loginNext);
       // 다시 동의하고 보냈는데도 막히면 계정 단위 동의가 없는 경우다(이 화면에서 해결할 수 없음)
       if (f.consentRequired && serviceConsent) {
         setConsentAgain(false);
@@ -144,6 +191,12 @@ function Join() {
     }
   }
 
+
+  useEffect(() => {
+    if (DEMO || !autoMember || autoTried.current || step !== "who" || !lecture || !authed) return;
+    autoTried.current = true;
+    void join(false);
+  });
 
   function check(c: string) {
     if (fails >= MAX_FAILS) return setError("입장 코드 입력 횟수를 넘었어요. 잠시 후 다시 시도해 주세요.");
@@ -189,9 +242,9 @@ function Join() {
     if (!DEMO) return void join(asGuest);
     const current = codes[lecture.id] ?? lecture.code;
     setDemo({ guestName: asGuest ? nick.trim() : null, joinedCode: current });
-    if (!asGuest && !authed) return router.push(`/login?next=${encodeURIComponent(`/live/${current}`)}`);
-    if (!asGuest && statusOf(lecture, endedLectures, startedLectures) === "ended") return router.push(archiveHrefFor(lecture.id));
-    router.push(`/live/${current}`);
+    if (!asGuest && !authed) return router.replace(`/login?next=${encodeURIComponent(`/live/${current}`)}`);
+    if (!asGuest && statusOf(lecture, endedLectures, startedLectures) === "ended") return router.replace(archiveHrefFor(lecture.id));
+    router.replace(`/live/${current}`);
   }
 
   const status = lecture ? statusOf(lecture, endedLectures, startedLectures) : "ready";
@@ -206,6 +259,7 @@ function Join() {
 
       {step === "code" && (
         <div className="flex flex-1 flex-col px-5 pt-6">
+          <OngoingJoined className="mb-4" />
           {scanning ? (
             <div className="relative aspect-[1/0.9] w-full overflow-hidden rounded-[30px] bg-ink md:aspect-[16/8]">
               <QrScanner onResult={scanned} onError={scanFailed} />
@@ -239,10 +293,10 @@ function Join() {
             <div className="flex gap-2">
               <input
                 className={`${inputCls} min-w-0 flex-1 text-center text-2xl font-extrabold uppercase tracking-[0.4em]`}
-                maxLength={5}
                 value={code}
                 onChange={(e) => {
-                  setCode(e.target.value.toUpperCase());
+                  // 붙여 넣은 코드의 공백 · 줄바꿈을 지운 뒤 5자로 자른다(maxLength는 공백까지 세서 " ABCDE"가 " ABCD"로 잘렸다)
+                  setCode(e.target.value.replace(/\s/g, "").toUpperCase().slice(0, 5));
                   setError("");
                 }}
                 placeholder="QX7K2"
@@ -279,30 +333,42 @@ function Join() {
               )}
             </div>
           )}
-          <button onClick={() => enter(false)} disabled={busy} className="mt-8 flex items-center gap-4 rounded-[24px] bg-ink p-5 text-left text-white transition-transform hover:-translate-y-0.5">
-            <Sticker size={36} rotate={-6}>
-              🙋
-            </Sticker>
-            <span className="flex-1">
-              <span className="block text-lg font-bold">회원으로 입장</span>
-              <span className="text-sm text-white/55">
-                {authed ? `${name}님으로 바로 들어가요. ` : "로그인하고 들어가요. "}
-                질문 · 필기 · 요약 노트가 보관함에 남아요
-              </span>
-            </span>
-            <Icon name="right" className="text-white/50" />
-          </button>
-          <button onClick={() => setStep("guest")} disabled={busy} className="mt-3 flex items-center gap-4 rounded-[24px] bg-white p-5 text-left transition-transform hover:-translate-y-0.5">
-            <Sticker size={36} rotate={8}>
-              🕶️
-            </Sticker>
-            <span className="flex-1">
-              <span className="block text-lg font-bold">게스트로 입장</span>
-              <span className="block text-sm text-muted">로그인 없이 닉네임으로 질문해요. 입장할 때마다 동의를 받아요</span>
-              <span className="mt-0.5 block text-sm text-muted">강연이 끝나면 내 질문과 답변을 다시 볼 수 없어요</span>
-            </span>
-            <Icon name="right" className="text-muted" />
-          </button>
+          {own ? (
+            <div className="mt-8 rounded-[24px] bg-white p-5">
+              <p className="text-lg font-bold">내가 연 강연이에요</p>
+              <p className="mt-1 text-sm text-muted">강연자는 청중으로 들어갈 수 없어요. 내 강연 화면에서 질문을 받아 주세요.</p>
+              <Button className="mt-4 w-full" onClick={() => router.replace(own.live ? `/lectures/${own.id}/live` : `/lectures/${own.id}`)}>
+                {own.live ? "강연 진행 화면으로" : "강연 준비 화면으로"}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <button onClick={() => enter(false)} disabled={busy} className="mt-8 flex items-center gap-4 rounded-[24px] bg-ink p-5 text-left text-white transition-transform hover:-translate-y-0.5">
+                <Sticker size={36} rotate={-6}>
+                  🙋
+                </Sticker>
+                <span className="flex-1">
+                  <span className="block text-lg font-bold">회원으로 입장</span>
+                  <span className="text-sm text-white/55">
+                    {authed ? `${name}님으로 바로 들어가요. ` : "로그인하고 들어가요. "}
+                    질문 · 필기 · 요약 노트가 보관함에 남아요
+                  </span>
+                </span>
+                <Icon name="right" className="text-white/50" />
+              </button>
+              <button onClick={() => setStep("guest")} disabled={busy} className="mt-3 flex items-center gap-4 rounded-[24px] bg-white p-5 text-left transition-transform hover:-translate-y-0.5">
+                <Sticker size={36} rotate={8}>
+                  🕶️
+                </Sticker>
+                <span className="flex-1">
+                  <span className="block text-lg font-bold">게스트로 입장</span>
+                  <span className="block text-sm text-muted">로그인 없이 닉네임으로 질문해요. 입장할 때마다 동의를 받아요</span>
+                  <span className="mt-0.5 block text-sm text-muted">강연이 끝나면 내 질문과 답변을 다시 볼 수 없어요</span>
+                </span>
+                <Icon name="right" className="text-muted" />
+              </button>
+            </>
+          )}
         </div>
       )}
 

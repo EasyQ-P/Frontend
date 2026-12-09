@@ -6,6 +6,7 @@ import { Suspense, useState } from "react";
 import { Sticker } from "@/components/Brand";
 import { Button, Field, Screen, TopBar, inputCls } from "@/components/ui";
 import { login, type LoginField } from "@/lib/auth";
+import { useSignedInRedirect } from "@/components/SignedInRedirect";
 import { DEMO } from "@/lib/demo";
 import { setDemo, useDemo } from "@/lib/store";
 
@@ -24,6 +25,8 @@ function Login() {
   // QR 입장 중 회원을 고르면 로그인 뒤 그 강연으로 돌아간다. 내부 경로만 받는다
   const nextParam = useSearchParams().get("next");
   const next = nextParam?.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/home";
+  // 이미 로그인했으면 폼 없이 다음 화면으로
+  useSignedInRedirect(next);
   // 데모 모드에서는 시연용 계정을 미리 채운다
   const [email, setEmail] = useState(signup?.email ?? (DEMO ? "juhye@gachon.ac.kr" : ""));
   const [pw, setPw] = useState("");
@@ -40,8 +43,9 @@ function Login() {
     if (!res.ok && "unverified" in res && res.unverified) return router.push(`/verify?email=${encodeURIComponent(email.trim())}`);
     if (!res.ok) return setError(res);
     setError(null);
-    setDemo({ name: res.name, authed: true, loginAt: Date.now() });
-    router.push(next);
+    setDemo({ name: res.name, authed: true, checked: true, loginAt: Date.now() });
+    // replace: 뒤로가기로 로그인 화면이 다시 나오지 않게
+    router.replace(next);
   }
 
   return (

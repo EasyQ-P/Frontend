@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Logo, Sticker } from "./Brand";
 import { Icon } from "./Icon";
 import { JoinQr, useJoinUrl } from "./JoinQr";
-import { Button, Modal } from "./ui";
+import { Button, Modal, useBackToClose } from "./ui";
 import { newCode } from "@/lib/mock";
 import { setDemo } from "@/lib/store";
 
@@ -42,6 +42,7 @@ export function QrReissue({ lectureId, onDone }: { lectureId: string; onDone: (c
 // 강연장 화면에 띄우는 전체 화면 QR
 // url: 서버가 준 입장 링크(join_url). 없으면(데모) 지금 주소로 만든다
 export function QrModal({ open, onClose, code, title, url }: { open: boolean; onClose: () => void; code: string; title: string; url?: string }) {
+  useBackToClose(open, onClose);
   if (!open) return null;
   return <QrScreen onClose={onClose} code={code} title={title} url={url} />;
 }

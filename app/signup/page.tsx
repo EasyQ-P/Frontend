@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Field, Screen, TopBar, inputCls } from "@/components/ui";
 import { signup } from "@/lib/account";
 import { EMAIL_RE, pwRules as rules, pwValid } from "@/lib/auth";
+import { useSignedInRedirect } from "@/components/SignedInRedirect";
 import { DEMO } from "@/lib/demo";
 import { LEARN_CONSENT_TEXT } from "@/lib/mock";
 import { setDemo } from "@/lib/store";
@@ -24,6 +25,7 @@ const consents = [
 ];
 
 export default function Signup() {
+  useSignedInRedirect();
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

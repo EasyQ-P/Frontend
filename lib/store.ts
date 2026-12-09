@@ -2,6 +2,7 @@
 
 // 페이지 이동 사이에 유지되는 데모 상태 (새로고침하면 초기화, 관리자 로그인만 탭 단위로 유지).
 import { useSyncExternalStore } from "react";
+import { DEMO } from "./demo";
 import { me, type EndReason } from "./mock";
 import type { LabelKind } from "./admin";
 
@@ -13,6 +14,8 @@ type DemoState = {
   // 회원 로그인 여부와 마지막 로그인 시각. 탈퇴는 최근 10분 안에 로그인한 상태여야 한다
   authed: boolean;
   loginAt: number;
+  // 앱을 연 뒤 서버 세션 확인(API-09)이 끝났는지. 끝나기 전에는 상단 메뉴에 "로그인"을 띄우지 않는다(깜빡임 방지)
+  checked: boolean;
   // 서버 세션이 관리자(ADMIN) 계정인지. 관리자는 회원 탈퇴를 할 수 없다(API-40 403)
   isAdmin: boolean;
   // 가입했지만 아직 인증 코드를 입력하지 않은 계정. 인증 전에 로그인하면 코드 입력 화면으로 보낸다
@@ -49,9 +52,11 @@ type DemoState = {
 };
 
 let state: DemoState = {
-  name: me.name,
+  // 실제 서비스는 서버 세션(API-09)을 확인하기 전까지 이름을 비워 둔다. 목업 이름이 남의 계정처럼 보이지 않게
+  name: DEMO ? me.name : "",
   authed: false,
   loginAt: 0,
+  checked: DEMO,
   isAdmin: false,
   signup: null,
   deletedArchives: [],
@@ -113,10 +118,11 @@ export function restoreMember() {
 // 실제 API: 서버 세션 확인 결과(API-06 → API-09)를 반영한다. 서버가 기준이고 탭에 남긴 값은 로그인 시각에만 쓴다
 export function applyServerSession(user: { display_name: string; role: "MEMBER" | "ADMIN" } | null) {
   if (!user) {
-    if (state.authed || state.isAdmin) setDemo({ authed: false, loginAt: 0, isAdmin: false });
+    // 이름도 지운다. 남겨 두면 로그아웃 · 게스트 전환 뒤에도 이전 회원 이름이 상단 메뉴 · 내 정보에 보인다
+    setDemo({ authed: false, loginAt: 0, isAdmin: false, name: "", checked: true });
     return;
   }
-  setDemo({ authed: true, name: user.display_name, isAdmin: user.role === "ADMIN", loginAt: state.loginAt || savedMember()?.loginAt || 0 });
+  setDemo({ checked: true, authed: true, name: user.display_name, isAdmin: user.role === "ADMIN", loginAt: state.loginAt || savedMember()?.loginAt || 0 });
 }
 
 // 관리자 로그인은 새로고침해도 풀리지 않도록 sessionStorage에 남긴다

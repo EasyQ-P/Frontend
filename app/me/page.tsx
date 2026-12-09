@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Avatar, Sticker } from "@/components/Brand";
 import { Icon, type IconName } from "@/components/Icon";
 import { Button, Field, Modal, Screen, inputCls, useToast } from "@/components/ui";
-import { ApiError, UNREACHABLE_MESSAGE, isUnreachable } from "@/lib/api/client";
+import { ApiError, UNREACHABLE_MESSAGE, isUnreachable, needsMemberLogin } from "@/lib/api/client";
 import { changeAccountConsent } from "@/lib/api/accounts";
 import { getMe, login as apiLogin } from "@/lib/api/auth";
 import { listHostedLectures, listJoinedLectures } from "@/lib/api/lectures";
@@ -16,7 +16,7 @@ import { MOCK_PASSWORD, logout, pwValid } from "@/lib/auth";
 import { DEMO } from "@/lib/demo";
 import { formatSchedule } from "@/lib/join";
 import { LEARN_CONSENT_TEXT, archive, inquiries, lectures, me, notices, statusOf } from "@/lib/mock";
-import { setDemo, useDemo } from "@/lib/store";
+import { applyServerSession, setDemo, useDemo } from "@/lib/store";
 
 type Sheet = null | "name" | "pw" | "consent" | "notice" | "inquiry" | "reauth" | "leave";
 
@@ -96,7 +96,8 @@ export default function Me() {
         if (!stopped) setAccount({ userId: u.user_id, email: u.email, stats: [joined, questions, hosted], hasLive: live > 0 });
       },
       (e) => {
-        if (!stopped && e instanceof ApiError && e.code === "AUTH_REQUIRED") router.replace(`/login?next=${encodeURIComponent("/me")}`);
+        // 로그인 전(401) · 게스트 세션(403) 모두 회원 로그인으로
+        if (!stopped && needsMemberLogin(e)) router.replace(`/login?next=${encodeURIComponent("/me")}`);
       },
     );
     return () => {
@@ -215,7 +216,7 @@ export default function Me() {
       }
       setSheet(null);
       await logout();
-      setDemo({ authed: false, loginAt: 0, isAdmin: false });
+      applyServerSession(null);
       toast.show("탈퇴가 접수되었어요. 그동안 이용해 주셔서 고마워요");
       return setTimeout(() => router.push("/"), 1200);
     }
@@ -295,7 +296,8 @@ export default function Me() {
           <button
             onClick={async () => {
               await logout();
-              setDemo({ authed: false, loginAt: 0, isAdmin: false });
+              if (DEMO) setDemo({ authed: false, loginAt: 0, isAdmin: false });
+              else applyServerSession(null);
               setAccount(null);
               router.push("/");
             }}

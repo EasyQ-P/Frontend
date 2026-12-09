@@ -14,6 +14,14 @@ import { isBudgetHeld, sessionToLecture } from "@/lib/lectures";
 import { archive, lectures, statusOf, tones, type Tone } from "@/lib/mock";
 import { useDemo } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
+import { OngoingJoined } from "@/components/remote/OngoingJoined";
+import { joinedCodes } from "@/lib/join";
+
+// 참여 목록에는 입장 코드가 없어서 이 기기의 입장 기록에서 강연 ID로 코드를 찾는다
+function liveHref(sessionId: string) {
+  const hit = joinedCodes().find((j) => j.session.sessionId === sessionId);
+  return hit ? `/live/${hit.code}` : null;
+}
 
 const linkCls = "text-white underline decoration-white/25 underline-offset-[6px] hover:decoration-white";
 
@@ -105,8 +113,8 @@ function RemoteHome() {
             const l = sessionToLecture(s);
             return {
               id: s.session_id,
-              // 보관함 상세(API-12 · 37)는 아직 연결 전
-              href: null,
+              // 끝난 강연은 보관함 상세로, 진행 중 · 시작 전은 이 기기에 입장 기록이 있으면 질문 화면으로
+              href: s.status === "ENDED" ? `/archive/${s.session_id}` : liveHref(s.session_id),
               speaker: s.host_display_name,
               title: s.title,
               detail: s.my_question_count > 0 ? <>에서 질문 {s.my_question_count}개를 남겼어요</> : <>에 참여했어요</>,
@@ -182,6 +190,7 @@ function HomeView({ name, data }: { name: string; data: HomeData | null }) {
 
         {/* 아래 흰 시트. 모바일 · 태블릿에서는 화면 아래 여백(하단 메뉴 자리)까지 덮어 검은 바탕이 보이지 않게 한다 */}
         <section className="-mb-28 flex-1 rounded-t-[34px] bg-paper px-5 pb-34 pt-6 text-ink md:-mb-10 md:px-8 md:pb-16 md:pt-8 lg:mb-0 lg:flex-none lg:rounded-[34px] lg:px-7 lg:pb-7">
+          <OngoingJoined className="mb-3" />
           <Link href="/join" className="flex items-center gap-4 rounded-[24px] bg-coral p-5 transition-transform hover:-translate-y-0.5">
             <div className="flex-1">
               <p className="text-[21px] font-extrabold leading-tight tracking-[-0.04em]">QR 찍고 질문하러 가기</p>

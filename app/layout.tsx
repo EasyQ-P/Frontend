@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
+import { NavHistory } from "@/components/NavHistory";
 import { SessionRestore } from "@/components/SessionRestore";
 
 export const metadata: Metadata = {
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className="h-full antialiased">
       <body className="min-h-full font-sans">
         <SessionRestore />
+        <NavHistory />
         {children}
       </body>
     </html>
