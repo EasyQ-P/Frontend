@@ -66,7 +66,7 @@ type Remote = { kind: "loading" } | { kind: "ok"; preview: JoinPreview } | { kin
 // (WebSocket session.updated를 붙이면 바로 바뀌게 할 수 있다)
 function RemoteAudience({ code }: { code: string }) {
   const router = useRouter();
-  const { name, authed, guestName } = useDemo();
+  const { name, authed, checked, guestName } = useDemo();
   const [remote, setRemote] = useState<Remote>({ kind: "loading" });
 
   useEffect(() => {
@@ -91,7 +91,8 @@ function RemoteAudience({ code }: { code: string }) {
     };
   }, [code, router]);
 
-  if (remote.kind === "loading" || (remote.kind === "ok" && !remote.preview.already_joined)) return <Screen>{null}</Screen>;
+  // 로그인 상태(API-09)가 확인되기 전에는 그리지 않는다. 회원인지 게스트인지 서버 확인 뒤에 정한다(#69)
+  if (!checked || remote.kind === "loading" || (remote.kind === "ok" && !remote.preview.already_joined)) return <Screen>{null}</Screen>;
 
   if (remote.kind === "error") {
     const { failure } = remote;
@@ -112,19 +113,20 @@ function RemoteAudience({ code }: { code: string }) {
   }
 
   const lecture = previewToLecture(code, remote.preview);
-  // 게스트 닉네임은 새로고침하면 메모리에서 사라지므로 이 기기에 남긴 입장 기록에서 다시 읽는다
+  // 회원으로 로그인되어 있으면(서버 세션) 이 기기에 남은 게스트 기록과 상관없이 회원이다.
+  // 게스트 닉네임은 새로고침하면 메모리에서 사라지므로, 로그인하지 않은 경우에만 입장 기록에서 다시 읽는다
   const saved = joinedSession(code);
-  const guest = saved ? saved.guest : guestName !== null;
+  const guest = authed ? false : saved ? saved.guest : guestName !== null;
   const shown = guest ? (guestName ?? saved?.nickname ?? null) : authed ? name : null;
   const who = `${shown ?? (guest ? "게스트" : "회원")}님`;
   if (remote.preview.status === "DRAFT") return <Waiting lecture={lecture} who={who} guest={guest} />;
-  return <LiveEntry code={code} lecture={lecture} name={shown} />;
+  return <LiveEntry code={code} lecture={lecture} name={shown} guest={guest} />;
 }
 
 // 진행 중 강연: 질문 · 실시간 API는 강연 ID로 부른다. 입장할 때 이 기기에 남긴 ID를 쓰고,
 // 없으면(다른 기기에서 입장 · 저장소 삭제) 입장(API-19)을 다시 불러 같은 참가로 ID를 받는다.
 // 회원은 쿠키로 같은 참가가 이어지고, 닉네임이 필요한 게스트는 실패하므로 입장 화면으로 보낸다
-function LiveEntry({ code, lecture, name }: { code: string; lecture: Lecture; name: string | null }) {
+function LiveEntry({ code, lecture, name, guest }: { code: string; lecture: Lecture; name: string | null; guest: boolean }) {
   const router = useRouter();
   const [joined, setJoined] = useState<JoinedSession | null>(() => joinedSession(code));
   useEffect(() => {
@@ -142,8 +144,8 @@ function LiveEntry({ code, lecture, name }: { code: string; lecture: Lecture; na
     };
   }, [joined, code, router]);
   if (!joined) return <Screen>{null}</Screen>;
-  const who = `${name ?? (joined.guest ? "게스트" : "회원")}님`;
-  return <RemoteRoom sid={joined.sessionId} lecture={lecture} who={who} isGuest={joined.guest} />;
+  const who = `${name ?? (guest ? "게스트" : "회원")}님`;
+  return <RemoteRoom sid={joined.sessionId} lecture={lecture} who={who} isGuest={guest} />;
 }
 
 const withoutKey = <T,>(all: Record<string, T>, key: string) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key));
