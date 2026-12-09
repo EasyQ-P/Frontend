@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, Logo } from "./Brand";
 import { Icon, type IconName } from "./Icon";
-import { canGoBack } from "./NavHistory";
+import { previousPath } from "./NavHistory";
 import { DEMO } from "@/lib/demo";
 import { useDemo } from "@/lib/store";
 
@@ -150,11 +150,13 @@ export function BottomNav() {
   );
 }
 
-// back: 앱 안에서 이동해 왔으면 실제 뒤로가기(router.back), 주소로 바로 들어와 이전 화면이 없으면 그 주소로 바꿔 끼운다(replace).
-// push로 이동하면 "<" 뒤 브라우저 뒤로가기가 방금 떠난 화면으로 되돌아오는 왕복이 생긴다. back={true}는 이전 화면이 없으면 처음 화면으로
+// back: "<"는 바로 전 화면이 아니라 상위 화면(back 주소)으로 간다. 바로 전 화면이 그 상위 화면이면 실제 뒤로가기(router.back),
+// 아니면 이 자리를 상위 화면으로 바꿔 끼운다(replace). push로 가면 "<" 뒤 브라우저 뒤로가기가 방금 떠난 화면으로 되돌아온다.
+// back={true}의 상위 화면은 처음 화면(/)
 export function TopBar({ title, back, right, light = false }: { title?: string; back?: string | true; right?: React.ReactNode; light?: boolean }) {
   const router = useRouter();
-  const goBack = () => (canGoBack() ? router.back() : router.replace(back === true ? "/" : (back ?? "/")));
+  const parent = back === true || !back ? "/" : back;
+  const goBack = () => (previousPath() === new URL(parent, "http://x").pathname ? router.back() : router.replace(parent));
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 px-5">
       {back && (

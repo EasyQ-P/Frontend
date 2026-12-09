@@ -8,7 +8,7 @@ import { Button, Field, Modal, Pill, Tabs, inputCls, useToast } from "@/componen
 import { createNotice, deleteNotice, replyInquiry, updateNotice } from "@/lib/api/admin";
 import { listInquiries, listNotices, type Inquiry, type Notice } from "@/lib/api/me";
 import { adminInquiries } from "@/lib/admin";
-import { adminErrorMessage, adminLoggedOut } from "@/lib/adminApi";
+import { adminErrorMessage, adminLoggedOut, adminLoginHref } from "@/lib/adminApi";
 import { DEMO } from "@/lib/demo";
 import { formatSchedule } from "@/lib/join";
 import { notices as initialNotices } from "@/lib/mock";
@@ -51,7 +51,7 @@ export default function AdminNotices() {
       },
       (e) => {
         if (stopped) return;
-        if (adminLoggedOut(e)) return (setAdmin(null), router.replace("/admin/login"));
+        if (adminLoggedOut(e)) return (setAdmin(null), router.replace(adminLoginHref()));
         showToast(adminErrorMessage(e), "coral");
       },
     );

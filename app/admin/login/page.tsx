@@ -1,16 +1,35 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { Icon } from "@/components/Icon";
 import { Logo, Sticker } from "@/components/Brand";
 import { Button, Field, Screen, inputCls } from "@/components/ui";
 import { adminAccount } from "@/lib/admin";
 import { login, type LoginField } from "@/lib/auth";
 import { DEMO } from "@/lib/demo";
-import { setAdmin } from "@/lib/store";
+import { restoreAdmin, setAdmin, useDemo } from "@/lib/store";
 
-export default function AdminLogin() {
+// useSearchParams는 Suspense 안에서만 쓸 수 있다
+export default function AdminLoginPage() {
+  return (
+    <Suspense>
+      <AdminLogin />
+    </Suspense>
+  );
+}
+
+function AdminLogin() {
   const router = useRouter();
+  // 로그인 뒤 돌아갈 관리자 화면. 관리자 주소만 받는다
+  const nextParam = useSearchParams().get("next");
+  const next = nextParam?.startsWith("/admin") && !nextParam.startsWith("/admin/login") ? nextParam : "/admin";
+  const { admin } = useDemo();
+  // 이미 로그인한 관리자면 폼 없이 관리자 화면으로 (replace: 로그인 화면을 기록에 남기지 않는다)
+  useEffect(() => {
+    if (admin || restoreAdmin()) router.replace(next);
+  }, [admin, next, router]);
   // 데모 모드에서는 시연용 관리자 계정을 미리 채운다
   const [email, setEmail] = useState(DEMO ? adminAccount.email : "");
   const [pw, setPw] = useState("");
@@ -26,7 +45,7 @@ export default function AdminLogin() {
     if (!res.ok) return setError(res);
     setError(null);
     setAdmin(res.email);
-    router.push("/admin");
+    router.replace(next);
   }
 
   return (
@@ -35,6 +54,10 @@ export default function AdminLogin() {
         <div className="flex items-center gap-2 pt-10">
           <Logo className="text-[22px]" />
           <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-white">ADMIN</span>
+          <Link href="/" className="ml-auto flex items-center gap-1 rounded-full bg-sand px-3.5 py-2 text-sm font-semibold">
+            <Icon name="back" size={15} />
+            서비스로 돌아가기
+          </Link>
         </div>
         <div className="pt-10">
           <Sticker size={44} rotate={-10}>

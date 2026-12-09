@@ -8,7 +8,7 @@ import { AdminTitle, Panel } from "@/components/admin";
 import { Icon } from "@/components/Icon";
 import { Button, Empty, Pill, Tabs, useToast } from "@/components/ui";
 import { evidenceText, listCandidates, listDatasets, mergeCandidates, reviewCandidate, type Candidate, type CandidateLabel, type Dataset, type ReviewStatus } from "@/lib/api/admin";
-import { adminErrorMessage, adminLoggedOut } from "@/lib/adminApi";
+import { adminErrorMessage, adminLoggedOut, adminLoginHref } from "@/lib/adminApi";
 import { setAdmin } from "@/lib/store";
 
 const eventText: Record<Candidate["event_type"], string> = {
@@ -48,7 +48,7 @@ export function RemoteAdminData() {
 
   const fail = useCallback(
     (e: unknown) => {
-      if (adminLoggedOut(e)) return (setAdmin(null), router.replace("/admin/login"));
+      if (adminLoggedOut(e)) return (setAdmin(null), router.replace(adminLoginHref()));
       showToast(adminErrorMessage(e), "coral");
     },
     [router, showToast],
