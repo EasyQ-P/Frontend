@@ -46,3 +46,9 @@ export function adminErrorMessage(e: unknown) {
 
 /** 관리자 로그인이 끊겼는지 (관리자 로그인 화면으로 보낸다) */
 export const adminLoggedOut = (e: unknown) => e instanceof ApiError && (e.code === "AUTH_REQUIRED" || e.code === "FORBIDDEN");
+
+/** 관리자 로그인 화면 주소. 로그인 뒤 돌아올 수 있게 지금 주소를 next로 넘긴다 */
+export function adminLoginHref() {
+  const here = typeof window === "undefined" ? "/admin" : window.location.pathname + window.location.search;
+  return here.startsWith("/admin") && !here.startsWith("/admin/login") ? `/admin/login?next=${encodeURIComponent(here)}` : "/admin/login";
+}

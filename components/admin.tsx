@@ -7,6 +7,7 @@ import { Logo } from "./Brand";
 import { Icon, type IconName } from "./Icon";
 import { LLM_ONLY } from "@/lib/admin";
 import { getDeployments } from "@/lib/api/admin";
+import { adminLoginHref } from "@/lib/adminApi";
 import { DEMO } from "@/lib/demo";
 import { logout } from "@/lib/auth";
 import { restoreAdmin, setAdmin, setDemo, useDemo } from "@/lib/store";
@@ -29,7 +30,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { admin, servingVersion } = useDemo();
 
   useEffect(() => {
-    if (!admin && !restoreAdmin()) router.replace("/admin/login");
+    // 원래 주소를 next로 넘겨 로그인 뒤 그 화면으로 돌아온다 (로그인 화면은 이 주소 자리를 바꿔 끼운다)
+    if (!admin && !restoreAdmin()) router.replace(adminLoginHref());
   }, [admin, router]);
 
   // 실제 API: 사이드바의 현재 서빙 모델 (API-63). 모델 화면에서 바꾸면 거기서 다시 넣는다
@@ -44,7 +46,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   async function signOut() {
     await logout();
     setAdmin(null);
-    router.push("/admin/login");
+    // replace: 로그아웃 뒤 뒤로가기로 관리자 화면 주소에 갔다가 다시 로그인으로 튕기지 않게
+    router.replace("/admin/login");
   }
 
   if (!admin) return null;
@@ -73,6 +76,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="mt-auto space-y-3">
+          <Link href="/" className="flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-ink/55 hover:bg-white hover:text-ink">
+            <Icon name="home" size={17} />
+            서비스 화면으로
+          </Link>
           <div className="rounded-[20px] bg-white p-3.5 text-xs">
             <p className="text-muted">현재 서빙 모델</p>
             <p className="mt-0.5 text-[15px] font-bold">{servingVersion === LLM_ONLY ? "LLM_ONLY" : servingVersion}</p>
@@ -94,9 +101,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <Logo className="text-[20px]" />
               <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-white">ADMIN</span>
             </span>
-            <button onClick={signOut} className="text-sm font-semibold text-ink/55" aria-label="로그아웃">
-              <Icon name="logout" size={19} />
-            </button>
+            <span className="flex items-center gap-1">
+              <Link href="/" className="flex h-9 items-center gap-1 rounded-full bg-white px-3 text-xs font-semibold text-ink/70">
+                <Icon name="home" size={14} />
+                서비스 화면으로
+              </Link>
+              <button onClick={signOut} className="flex h-9 w-9 items-center justify-center text-ink/55" aria-label="로그아웃">
+                <Icon name="logout" size={19} />
+              </button>
+            </span>
           </div>
           <nav className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-3">
             {adminNav.map((item) => (

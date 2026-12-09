@@ -7,7 +7,7 @@ import { EndReasonPill } from "@/components/lecture";
 import { Button, Empty, Field, Modal, StatusPill, Tabs, inputCls, useToast } from "@/components/ui";
 import { listAdminSessions, patchAdminSession } from "@/lib/api/admin";
 import { adminSessions, sessionToAdmin, type AdminSession } from "@/lib/admin";
-import { adminErrorMessage, adminLoggedOut } from "@/lib/adminApi";
+import { adminErrorMessage, adminLoggedOut, adminLoginHref } from "@/lib/adminApi";
 import { DEMO } from "@/lib/demo";
 import { setAdmin, setDemo } from "@/lib/store";
 
@@ -35,7 +35,7 @@ export default function AdminSessions() {
       },
       (e) => {
         if (stopped) return;
-        if (adminLoggedOut(e)) return (setAdmin(null), router.replace("/admin/login"));
+        if (adminLoggedOut(e)) return (setAdmin(null), router.replace(adminLoginHref()));
         setLoading(false);
         showToast(adminErrorMessage(e), "coral");
       },

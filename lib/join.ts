@@ -108,6 +108,15 @@ export function rememberJoinedSession(code: string, sessionId: string, kind: "ME
   }
 }
 
+/** 강연에서 나가면(API-66) 이 기기의 입장 기록을 지운다. 다시 들어오려면 QR · 코드로 입장해야 한다 */
+export function forgetJoinedSession(code: string) {
+  try {
+    const all = readJoined();
+    delete all[code.toUpperCase()];
+    localStorage.setItem(JOINED_KEY, JSON.stringify(all));
+  } catch {}
+}
+
 /** 이 기기에서 입장한 강연 코드, 최근 순 */
 export function joinedCodes(): { code: string; session: JoinedSession }[] {
   return Object.entries(readJoined())

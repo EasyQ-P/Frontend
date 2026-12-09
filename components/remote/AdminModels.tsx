@@ -23,7 +23,7 @@ import {
   type Serving,
   type TrainingRun,
 } from "@/lib/api/admin";
-import { adminErrorMessage, adminLoggedOut } from "@/lib/adminApi";
+import { adminErrorMessage, adminLoggedOut, adminLoginHref } from "@/lib/adminApi";
 import { setAdmin, setDemo } from "@/lib/store";
 
 const RUN_KEY = "easyq.admin.trainingRun";
@@ -75,7 +75,7 @@ export function RemoteAdminModels() {
 
   const fail = useCallback(
     (e: unknown) => {
-      if (adminLoggedOut(e)) return (setAdmin(null), router.replace("/admin/login"));
+      if (adminLoggedOut(e)) return (setAdmin(null), router.replace(adminLoginHref()));
       showToast(adminErrorMessage(e), "coral");
     },
     [router, showToast],

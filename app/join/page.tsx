@@ -60,6 +60,8 @@ function Join() {
   const restoreGuest = useRef(params.get("step") === "guest");
   // 이미 확인한 코드. 주소에 코드를 적으면 fromQr가 바뀌어 같은 확인을 다시 부르지 않게 한다
   const looked = useRef<string | null>(null);
+  // 지금 보여 주는 강연의 코드 (뒤로 · 앞으로 가기 때 같은 강연인지 확인)
+  const lectureCode = useRef<string | null>(null);
   const [code, setCode] = useState(fromQr);
   const [error, setError] = useState(initial.error);
   const [lecture, setLecture] = useState<Lecture | null>(initial.lecture);
@@ -78,17 +80,57 @@ function Join() {
   // 같은 입장 요청을 다시 보낼 때(연결 실패 · 503)만 같은 Idempotency-Key를 쓴다 → 같은 참가자로 이어진다
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
-  // 단계와 강연 코드를 주소에 남긴다(replaceState: 방문 기록은 쌓지 않는다). 첫 단계로 돌아가면 지운다
+  // 단계와 강연 코드를 주소에 남긴다. QR · 코드 단계 → 다음 단계는 기록을 하나 쌓아(__eqJoinStep) 브라우저 뒤로가기가
+  // QR 화면으로 오게 하고, 누구로 ↔ 게스트 사이는 바꿔 끼운다. QR 링크로 바로 들어왔으면 앞에 QR 화면 기록을 하나 넣는다
   function setStep(next: Step, target = code) {
     setStepState(next);
     if (DEMO) return;
+    const h = window.history;
+    const marked = !!h.state?.__eqJoinStep;
+    if (next === "code") {
+      // 쌓아 둔 기록이면 뒤로가서 원래 QR 화면 기록으로 돌아간다
+      if (marked) return h.back();
+      const url = new URL(window.location.href);
+      for (const k of ["code", "step", "member"]) url.searchParams.delete(k);
+      if (url.href !== window.location.href) h.replaceState(null, "", url);
+      return;
+    }
     const url = new URL(window.location.href);
-    if (next === "code") url.searchParams.delete("code");
-    else url.searchParams.set("code", target.trim().toUpperCase());
+    url.searchParams.set("code", target.trim().toUpperCase());
     if (next === "guest") url.searchParams.set("step", "guest");
     else url.searchParams.delete("step");
-    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+    if (marked) {
+      if (url.href !== window.location.href) h.replaceState({ __eqJoinStep: true }, "", url);
+      return;
+    }
+    if (new URLSearchParams(window.location.search).has("code")) {
+      const qr = new URL(url);
+      for (const k of ["code", "step", "member"]) qr.searchParams.delete(k);
+      h.replaceState(null, "", qr);
+    }
+    h.pushState({ __eqJoinStep: true }, "", url);
   }
+
+  // 입장 단계를 떠날 때(입장 완료 · 로그인하러 · 내 강연으로): 쌓아 둔 단계 기록이 있으면 먼저 그 앞(QR 화면 기록)으로
+  // 돌아간 뒤 그 자리를 바꿔 끼운다. 질문 화면에서 뒤로가기해도 QR · 입장 화면이 다시 나오지 않게 한다(#61)
+  function leaveTo(href: string) {
+    if (DEMO || !window.history.state?.__eqJoinStep) return router.replace(href);
+    window.addEventListener("popstate", () => router.replace(href), { once: true });
+    window.history.back();
+  }
+
+  // 브라우저 뒤로 · 앞으로 가기: 주소의 코드 · 단계로 화면을 맞춘다
+  useEffect(() => {
+    if (DEMO) return;
+    const onPop = () => {
+      const q = new URLSearchParams(window.location.search);
+      const c = q.get("code")?.toUpperCase();
+      if (!c) return setStepState("code");
+      if (lectureCode.current === c) setStepState(q.get("step") === "guest" ? "guest" : "who");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   // 입장 코드 확인 결과 (API-18)
   function showPreview(target: string, preview: JoinPreview) {
@@ -105,6 +147,7 @@ function Join() {
     setCode(target);
     setLecture(previewToLecture(target, preview));
     looked.current = target;
+    lectureCode.current = target;
     setStep(restoreGuest.current ? "guest" : "who", target);
     restoreGuest.current = false;
   }
@@ -159,7 +202,7 @@ function Join() {
     const c = code.trim().toUpperCase();
     // 로그인 화면도 입장 화면 자리를 바꿔 끼운다(replace). 로그인 → 입장까지 끝나면 뒤로가기에 입장 · 로그인 화면이 남지 않는다
     const loginNext = `/login?next=${encodeURIComponent(`/join?code=${c}&member=1`)}`;
-    if (!asGuest && !authed) return router.replace(loginNext);
+    if (!asGuest && !authed) return leaveTo(loginNext);
     const body = JSON.stringify({ c, asGuest, nick: nick.trim(), learn: agree.learn, serviceConsent });
     const key = attempt.current?.body === body ? attempt.current.key : crypto.randomUUID();
     setBusy(true);
@@ -174,13 +217,13 @@ function Join() {
       }
       rememberJoinedSession(c, p.session_id, p.kind, p.kind === "GUEST" ? (p.nickname ?? nick.trim()) : null);
       setDemo({ guestName: p.kind === "GUEST" ? (p.nickname ?? nick.trim()) : null, joinedCode: c });
-      router.replace(`/live/${c}`);
+      leaveTo(`/live/${c}`);
     } catch (e) {
       const retryable = !(e instanceof ApiError) || e.retryable || e.status >= 500;
       attempt.current = retryable ? { body, key } : null;
       const f = joinFailure(e);
       setBusy(false);
-      if (f.relogin) return router.replace(loginNext);
+      if (f.relogin) return leaveTo(loginNext);
       // 다시 동의하고 보냈는데도 막히면 계정 단위 동의가 없는 경우다(이 화면에서 해결할 수 없음)
       if (f.consentRequired && serviceConsent) {
         setConsentAgain(false);
@@ -337,7 +380,7 @@ function Join() {
             <div className="mt-8 rounded-[24px] bg-white p-5">
               <p className="text-lg font-bold">내가 연 강연이에요</p>
               <p className="mt-1 text-sm text-muted">강연자는 청중으로 들어갈 수 없어요. 내 강연 화면에서 질문을 받아 주세요.</p>
-              <Button className="mt-4 w-full" onClick={() => router.replace(own.live ? `/lectures/${own.id}/live` : `/lectures/${own.id}`)}>
+              <Button className="mt-4 w-full" onClick={() => leaveTo(own.live ? `/lectures/${own.id}/live` : `/lectures/${own.id}`)}>
                 {own.live ? "강연 진행 화면으로" : "강연 준비 화면으로"}
               </Button>
             </div>
@@ -382,13 +425,6 @@ function Join() {
           }}
         >
           <LectureCard lecture={lecture} status={status} />
-
-          {authed && !DEMO && (
-            <p className="mt-4 flex items-start gap-1.5 rounded-2xl bg-honey/30 px-3.5 py-3 text-sm leading-relaxed">
-              <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
-              게스트로 들어가면 이 브라우저에서 {name}님 로그인이 풀려요. 질문을 보관함에 남기려면 회원으로 입장해 주세요.
-            </p>
-          )}
 
           <label className="mt-8 block">
             <span className="text-[19px] font-bold tracking-[-0.03em]">닉네임</span>
