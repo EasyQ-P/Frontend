@@ -386,6 +386,37 @@ export function Modal({ open, onClose, children, title }: { open: boolean; onClo
   );
 }
 
+// 큰 팝업(시트): 페이지 이동 없이 화면 위에 띄운다. 모바일은 거의 전체 화면 아래 시트, 데스크톱은 가운데 넓은 패널.
+// 안쪽은 스크롤되고 아래 버튼은 고정된다. Modal처럼 Esc · 바깥 클릭 · 뒤로가기로 닫힌다
+export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode }) {
+  useBackToClose(open, onClose);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        className="flex max-h-[94dvh] w-full max-w-[680px] animate-pop flex-col overflow-hidden rounded-t-[32px] bg-paper text-ink sm:max-h-[88dvh] sm:rounded-[32px]"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal
+        aria-label={title}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 px-6 pb-3 pt-6">
+          <h3 className="text-[22px] font-extrabold tracking-[-0.04em]">{title}</h3>
+          <RoundButton icon="x" label="닫기" onClick={onClose} />
+        </div>
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pb-4">{children}</div>
+        {footer && <div className="shrink-0 border-t border-line bg-paper px-6 pb-6 pt-4">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
 // ── 토스트 ────────────────────────────────────────
 
 export function useToast() {
