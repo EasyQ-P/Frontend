@@ -8,7 +8,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Empty, Field, Modal, Pill, Tabs, inputCls, useToast } from "@/components/ui";
 import { listUsers, setUserStatus } from "@/lib/api/admin";
 import { members as initialMembers, suspendReasons, userToMember, type Member, type MemberStatus } from "@/lib/admin";
-import { adminErrorMessage, adminLoggedOut } from "@/lib/adminApi";
+import { adminErrorMessage, adminLoggedOut, adminLoginHref } from "@/lib/adminApi";
 import { DEMO } from "@/lib/demo";
 import { setAdmin } from "@/lib/store";
 
@@ -43,7 +43,7 @@ export default function AdminMembers() {
       },
       (e) => {
         if (stopped) return;
-        if (adminLoggedOut(e)) return (setAdmin(null), router.replace("/admin/login"));
+        if (adminLoggedOut(e)) return (setAdmin(null), router.replace(adminLoginHref()));
         setLoading(false);
         showToast(adminErrorMessage(e), "coral");
       },

@@ -6,8 +6,9 @@ import { Bubble, Sticker } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import { NoteModal } from "@/components/NoteModal";
 import { SourceChips } from "@/components/SourceChips";
-import { Button, Empty, Screen, Tabs, useToast } from "@/components/ui";
-import { getJoinPreview, participate, type JoinPreview } from "@/lib/api/join";
+import { Button, Empty, Modal, Screen, Tabs, useToast } from "@/components/ui";
+import { ApiError, UNREACHABLE_MESSAGE, isUnreachable, setCsrfToken } from "@/lib/api/client";
+import { getJoinPreview, leaveLecture, participate, type JoinPreview } from "@/lib/api/join";
 import { useLiveEvents, type LiveEvent } from "@/lib/api/live";
 import {
   deleteNote,
@@ -24,11 +25,12 @@ import {
   type QuestionPublic,
 } from "@/lib/api/questions";
 import { DEMO } from "@/lib/demo";
-import { flashKeptJoin, joinFailure, joinedSession, previewToLecture, rememberJoinedSession, type JoinFailure, type JoinedSession } from "@/lib/join";
+import { flashKeptJoin, forgetJoinedSession, joinFailure, joinedSession, previewToLecture, rememberJoinedSession, type JoinFailure, type JoinedSession } from "@/lib/join";
 import { citationToSource, clockOf, mineState, questionErrorMessage } from "@/lib/questions";
 import { SESSION_CAPACITY, archiveHrefFor, cannedAnswers, discardedDrafts, demoClock, resolveCode, statusOf, liveAiQuestions, livePublicQuestions, type Lecture, type PublicQuestion, type Source, toneCycle } from "@/lib/mock";
 import { setDemo, useDemo } from "@/lib/store";
 import { useQueryTab } from "@/lib/useQueryTab";
+import { previousPath } from "@/components/NavHistory";
 
 // 내 질문 진행: 근거를 찾는 중 → 답변을 작성하는 중 → (답변 작성 중 표시 → 확정) 또는 강연자에게 전달됨
 type Mine = {
@@ -443,6 +445,7 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
           who={who}
           guest={isGuest}
           ended={ended}
+          leave={{ sid, code: lecture.code }}
           badge={
             <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold">
               <span className={`h-1.5 w-1.5 rounded-full ${ended ? "bg-ink/30" : "animate-pulse bg-coral"}`} />
@@ -674,41 +677,130 @@ function AudienceLive() {
 // 회원은 홈, 게스트는 홈이 없어 입장 화면으로 간다. 둘 다 "참여 중인 강연" 카드로 다시 들어올 수 있다.
 // 강연이 끝났으면 유지할 참여가 없으니 회원은 홈, 게스트는 처음 화면으로만 보낸다.
 // "강연 나가기"(퇴장)는 서버의 퇴장 API(Backend#11)가 생기면 여기에 붙인다
-function RoomHeader({ who, badge, guest, ended = false }: { who: string; badge: React.ReactNode; guest?: boolean; ended?: boolean }) {
+// leave: 실제 API에서 진행 중 · 시작 전 강연이면 오른쪽 위에 "나가기"(퇴장, API-66)를 둔다. 모양 · 위치를 "홈으로"와 달리 해 잘못 누르지 않게 한다
+function RoomHeader({ who, badge, guest, ended = false, leave }: { who: string; badge: React.ReactNode; guest?: boolean; ended?: boolean; leave?: { sid: string; code: string } }) {
   const router = useRouter();
   const demoGuest = useDemo().guestName !== null;
   const isGuest = guest ?? demoGuest;
   const target = ended ? (isGuest ? "/" : "/home") : isGuest ? "/join" : "/home";
   const label = ended && isGuest ? "처음 화면으로" : isGuest ? "입장 화면으로" : "홈으로";
+  const showLeave = !!leave && !ended;
+  const home = (
+    <button
+      onClick={() => {
+        if (!ended) flashKeptJoin();
+        // 방금 그 화면에서 왔으면 뒤로가기, 아니면 이 자리를 바꿔 끼운다. 오갈 때마다 기록이 쌓여 뒤로가기가 되풀이되지 않게(#61)
+        if (previousPath() === target) router.back();
+        else router.replace(target);
+      }}
+      className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-sand px-3.5 text-sm font-semibold transition-colors hover:bg-[#ddd6ca]"
+    >
+      <Icon name="home" size={15} />
+      {label}
+    </button>
+  );
+  const name = (
+    <span className={`flex items-center gap-1.5 truncate rounded-full bg-white px-3 py-1.5 text-sm font-semibold ${showLeave ? "min-w-0" : "max-w-[40%]"}`}>
+      <Icon name="user" size={14} className="shrink-0" />
+      <span className="truncate">{who}</span>
+    </span>
+  );
+  if (!showLeave)
+    return (
+      <div className="flex items-center justify-between gap-2">
+        {home}
+        {badge}
+        {name}
+      </div>
+    );
   return (
-    <div className="flex items-center justify-between gap-2">
+    <>
+      <div className="flex items-center justify-between gap-2">
+        {home}
+        <LeaveButton sid={leave.sid} code={leave.code} guest={isGuest} />
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        {badge}
+        {name}
+      </div>
+    </>
+  );
+}
+
+// 강연 나가기 (API-66). 확인 창을 거친 뒤 퇴장하고, 이 기기의 입장 기록을 지운다. 회원은 홈, 게스트는 처음 화면으로
+function LeaveButton({ sid, code, guest }: { sid: string; code: string; guest: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function leave() {
+    setBusy(true);
+    setError("");
+    try {
+      await leaveLecture(sid);
+    } catch (e) {
+      // 이미 끝났거나(409) 참가가 없으면(404) 나간 것과 같다. 그 밖의 오류는 남아 있게 한다
+      if (!(e instanceof ApiError) || (e.code !== "SESSION_ENDED" && e.code !== "RESOURCE_NOT_FOUND")) {
+        setBusy(false);
+        return setError(isUnreachable(e) ? UNREACHABLE_MESSAGE : "나가지 못했어요. 잠시 후 다시 시도해 주세요.");
+      }
+    }
+    forgetJoinedSession(code);
+    try {
+      sessionStorage.removeItem(`easyq.draft.${sid}`);
+    } catch {}
+    if (guest) {
+      // 게스트 로그인 세션(쿠키)은 서버가 폐기한다. 화면의 게스트 상태와 CSRF 토큰도 지운다
+      setCsrfToken(null);
+      setDemo({ guestName: null, joinedCode: null });
+    }
+    router.replace(guest ? "/" : "/home");
+  }
+
+  return (
+    <>
       <button
-        onClick={() => {
-          if (!ended) flashKeptJoin();
-          router.push(target);
-        }}
-        className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-sand px-3.5 text-sm font-semibold transition-colors hover:bg-[#ddd6ca]"
+        onClick={() => setOpen(true)}
+        className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-coral-ink ring-1 ring-inset ring-coral/50 transition-colors hover:bg-coral/10"
       >
-        <Icon name="home" size={15} />
-        {label}
+        <Icon name="logout" size={15} />
+        나가기
       </button>
-      {badge}
-      <span className="flex max-w-[40%] items-center gap-1.5 truncate rounded-full bg-white px-3 py-1.5 text-sm font-semibold">
-        <Icon name="user" size={14} className="shrink-0" />
-        <span className="truncate">{who}</span>
-      </span>
-    </div>
+      <Modal open={open} onClose={() => !busy && setOpen(false)} title="강연에서 나갈까요?">
+        <p className="text-sm leading-relaxed text-muted">
+          나가면 다시 들어올 때 QR · 코드로 입장해야 해요.
+          {guest ? " 게스트는 나가면 내 질문과 답변을 다시 볼 수 없어요." : " 내가 남긴 질문과 답변은 강연이 끝난 뒤 보관함에서 볼 수 있어요."}
+        </p>
+        {error && (
+          <p role="alert" className="mt-3 rounded-2xl bg-coral/15 p-3 text-sm text-coral-ink">
+            {error}
+          </p>
+        )}
+        <div className="mt-6 flex gap-2">
+          <Button variant="soft" className="flex-1" disabled={busy} onClick={() => setOpen(false)}>
+            취소
+          </Button>
+          <Button className="flex-1" disabled={busy} onClick={leave}>
+            {busy ? "나가는 중…" : "나가기"}
+          </Button>
+        </div>
+      </Modal>
+    </>
   );
 }
 
 // 강연 대기 (DRAFT). 강연자가 시작하면 같은 주소에서 질문 화면으로 바뀐다
 function Waiting({ lecture, who, guest }: { lecture: Lecture; who: string; guest?: boolean }) {
+  // 실제 API: 이 기기에 입장 기록이 있으면 시작 전에도 나갈 수 있다
+  const saved = DEMO ? null : joinedSession(lecture.code);
   return (
     <Screen>
       <header className="px-5 pt-5">
         <RoomHeader
           who={who}
           guest={guest}
+          leave={saved ? { sid: saved.sessionId, code: lecture.code } : undefined}
           badge={
             <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold">
               <span className="h-1.5 w-1.5 rounded-full bg-honey" /> 시작 전

@@ -9,7 +9,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Progress, Tabs, inputCls, useToast } from "@/components/ui";
 import { getMetrics, listAdminSessions, setBudget, type Budget, type MetricGroup } from "@/lib/api/admin";
 import { latencyTarget, type Period } from "@/lib/admin";
-import { adminErrorMessage, adminLoggedOut } from "@/lib/adminApi";
+import { adminErrorMessage, adminLoggedOut, adminLoginHref } from "@/lib/adminApi";
 import { setAdmin } from "@/lib/store";
 
 const won = (n: number) => `${Math.round(n).toLocaleString()}원`;
@@ -124,7 +124,7 @@ export function RemoteAdminDashboard() {
       },
       (e) => {
         if (stopped) return;
-        if (adminLoggedOut(e)) return (setAdmin(null), router.replace("/admin/login"));
+        if (adminLoggedOut(e)) return (setAdmin(null), router.replace(adminLoginHref()));
         showToast(adminErrorMessage(e), "coral");
       },
     );

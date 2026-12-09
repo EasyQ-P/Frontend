@@ -4,46 +4,61 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { getJoinPreview } from "@/lib/api/join";
+import { listJoinedLectures } from "@/lib/api/lectures";
 import { DEMO } from "@/lib/demo";
 import { clearKeptJoinFlash, hasKeptJoinFlash, joinedCodes } from "@/lib/join";
+import { useDemo } from "@/lib/store";
 
-// 참여 중인 강연으로 다시 들어가는 카드 (회원 · 게스트 같음).
-// 참여 목록 API(API-14 joined)에는 입장 코드가 없어서, 이 기기에 남긴 입장 기록(easyq.joined)의 최근 코드를
-// 입장 확인(API-18)으로 다시 보고, 이미 입장했고 아직 끝나지 않은 강연만 보여 준다. 끝난 강연은 확인에서 오류로 빠진다
-const RECENT_MS = 12 * 60 * 60 * 1000;
-const MAX = 3;
+// 참여 중인 강연으로 다시 들어가는 카드.
+// - 회원: 참여 목록(API-14 joined)의 시작 전 · 진행 중 강연과 그 입장 코드(Backend#9)로 만든다. 기기 · 브라우저와 관계없이 같다.
+//   참여 목록에는 나간 강연(API-66)도 남고 내 참가 상태가 없어서, 입장 확인(API-18)의 already_joined로 한 번 더 거른다
+// - 게스트: 계정이 없어 이 브라우저의 입장 기록(easyq.joined) 최근 몇 개를 입장 확인(API-18)으로 다시 본다
+const GUEST_MAX = 3;
 
 type Item = { code: string; title: string; host: string; live: boolean };
 
 export function OngoingJoined({ className = "" }: { className?: string }) {
+  const { authed, checked } = useDemo();
   const [items, setItems] = useState<Item[]>([]);
   // 질문 화면에서 "홈으로"를 누르고 왔을 때만 보이는 안내
   const [kept, setKept] = useState(false);
 
   useEffect(() => {
-    if (DEMO) return;
+    if (DEMO || !checked) return;
     let stopped = false;
     const flash = hasKeptJoinFlash();
-    const recent = joinedCodes()
-      .filter(({ session }) => session.at && Date.now() - session.at < RECENT_MS)
-      .slice(0, MAX);
-    Promise.all(
-      recent.map(({ code }) =>
-        getJoinPreview(code).then(
-          (p): Item | null => (p.already_joined ? { code, title: p.title, host: p.host_display_name, live: p.status === "LIVE" } : null),
-          () => null,
+    // 입장 확인으로 아직 참여 중인 강연만 남긴다 (나갔거나 끝났거나 코드가 바뀌었으면 빠진다)
+    const stillIn = (codes: string[]) =>
+      Promise.all(
+        codes.map((code) =>
+          getJoinPreview(code).then(
+            (p): Item | null => (p.already_joined ? { code, title: p.title, host: p.host_display_name, live: p.status === "LIVE" } : null),
+            () => null,
+          ),
         ),
-      ),
-    ).then((list) => {
+      ).then((list) => list.filter((x): x is Item => x !== null));
+    const load: Promise<Item[]> = authed
+      ? listJoinedLectures().then(
+          (r) => stillIn(r.items.filter((s) => (s.status === "LIVE" || s.status === "DRAFT") && s.join_code).map((s) => s.join_code!.toUpperCase())),
+          () => [],
+        )
+      : stillIn(
+          joinedCodes()
+            .filter(({ session }) => session.guest)
+            .slice(0, GUEST_MAX)
+            .map(({ code }) => code),
+        );
+    load.then((list) => {
       if (stopped) return;
-      setItems(list.filter((x): x is Item => x !== null));
+      // 진행 중인 강연을 먼저
+      setItems([...list].sort((a, b) => Number(b.live) - Number(a.live)));
       setKept(flash);
       clearKeptJoinFlash();
     });
     return () => {
       stopped = true;
     };
-  }, []);
+  }, [authed, checked]);
 
   if (items.length === 0) return null;
   return (

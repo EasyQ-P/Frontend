@@ -15,13 +15,7 @@ import { archive, lectures, statusOf, tones, type Tone } from "@/lib/mock";
 import { useDemo } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
 import { OngoingJoined } from "@/components/remote/OngoingJoined";
-import { joinedCodes } from "@/lib/join";
 
-// 참여 목록에는 입장 코드가 없어서 이 기기의 입장 기록에서 강연 ID로 코드를 찾는다
-function liveHref(sessionId: string) {
-  const hit = joinedCodes().find((j) => j.session.sessionId === sessionId);
-  return hit ? `/live/${hit.code}` : null;
-}
 
 const linkCls = "text-white underline decoration-white/25 underline-offset-[6px] hover:decoration-white";
 
@@ -113,8 +107,8 @@ function RemoteHome() {
             const l = sessionToLecture(s);
             return {
               id: s.session_id,
-              // 끝난 강연은 보관함 상세로, 진행 중 · 시작 전은 이 기기에 입장 기록이 있으면 질문 화면으로
-              href: s.status === "ENDED" ? `/archive/${s.session_id}` : liveHref(s.session_id),
+              // 끝난 강연은 보관함 상세로, 진행 중 · 시작 전은 참여 목록이 주는 입장 코드(Backend#9)로 질문 화면으로
+              href: s.status === "ENDED" ? `/archive/${s.session_id}` : s.join_code ? `/live/${s.join_code.toUpperCase()}` : null,
               speaker: s.host_display_name,
               title: s.title,
               detail: s.my_question_count > 0 ? <>에서 질문 {s.my_question_count}개를 남겼어요</> : <>에 참여했어요</>,
