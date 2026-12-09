@@ -141,27 +141,3 @@ export function joinedSession(code: string): JoinedSession | null {
   const j = readJoined()[code.toUpperCase()];
   return j && typeof j.sessionId === "string" ? j : null;
 }
-
-// 질문 화면에서 "홈으로"(잠깐 나가기)를 누른 뒤, 도착한 화면의 "참여 중인 강연" 카드 위에 참여가 유지된다는 안내를 한 번 띄운다
-const KEPT_KEY = "easyq.keptJoin";
-
-export function flashKeptJoin() {
-  try {
-    sessionStorage.setItem(KEPT_KEY, "1");
-  } catch {}
-}
-
-export function hasKeptJoinFlash() {
-  try {
-    return sessionStorage.getItem(KEPT_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** 안내를 실제로 보여 준 뒤에 지운다 (개발 모드처럼 effect가 두 번 돌아도 안내가 사라지지 않게) */
-export function clearKeptJoinFlash() {
-  try {
-    sessionStorage.removeItem(KEPT_KEY);
-  } catch {}
-}
