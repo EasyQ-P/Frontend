@@ -57,11 +57,7 @@ function Login() {
       <form onSubmit={submit} className="flex flex-1 flex-col px-6">
         <div className="pt-4">
           <Sticker size={44} rotate={-10}>👋</Sticker>
-          <h1 className="mt-4 text-[40px] font-extrabold leading-[1.05] tracking-[-0.05em]">
-            다시 만나서
-            <br />
-            반가워요
-          </h1>
+          <h1 className="mt-4 text-[40px] font-extrabold leading-[1.05] tracking-[-0.05em]">로그인</h1>
           <p className="mt-3 text-[15px] text-muted">계정 하나로 청중도, 강연자도 될 수 있어요.</p>
         </div>
 

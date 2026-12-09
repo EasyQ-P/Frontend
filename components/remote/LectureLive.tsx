@@ -10,6 +10,7 @@ import { JoinQr } from "@/components/JoinQr";
 import { Icon } from "@/components/Icon";
 import { QrModal } from "@/components/QrModal";
 import { SourceChips } from "@/components/SourceChips";
+import { LiveDocsSheet, useFreshTerms } from "@/components/remote/LectureDocs";
 import { SttPanel } from "@/components/remote/SttPanel";
 import { Button, Empty, Modal, Screen, StatusPill, TopBar, inputCls, useToast } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
@@ -22,6 +23,7 @@ import { citationToSource, clockOf, questionErrorMessage } from "@/lib/questions
 
 // 실시간 연결이 끊긴 동안을 대비해 강연 상태를 다시 묻는 간격
 const POLL_MS = 30_000;
+const NO_TERMS: string[] = [];
 
 const retractReasons: { value: RetractReason; label: string; desc: string }[] = [
   { value: "WRONG_OR_INSUFFICIENT", label: "근거가 부족해요", desc: "답변이 교안 · 발화 근거와 맞지 않거나 정확하지 않아요." },
@@ -38,6 +40,18 @@ export function RemoteLectureLive({ id }: { id: string }) {
   const [qrOpen, setQrOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
+
+  // 교안 처리가 끝나면 자동으로 뽑힌 용어를 받으려고 강연을 바로 다시 불러온다 (30초 주기를 기다리지 않는다)
+  const refreshSession = useCallback(() => {
+    getLecture(id).then(
+      (s) => setLoaded((l) => (l.kind === "ok" ? { kind: "ok", session: s } : l)),
+      () => {},
+    );
+  }, [id]);
+  // 강연을 시작한 뒤 새로 더해진 용어 ("교안 추가" 팝업에서 "새로 추가" 표시)
+  const terms = loaded.kind === "ok" ? (loaded.session.terms ?? NO_TERMS) : null;
+  const freshTerms = useFreshTerms(id, terms);
 
   useEffect(() => {
     let stopped = false;
@@ -128,6 +142,17 @@ export function RemoteLectureLive({ id }: { id: string }) {
           </div>
         </section>
 
+        {/* 강연 중 교안 추가 (설계 6.2.3-2): 페이지를 이동하지 않고 팝업으로 띄운다. 이동하면 마이크(SttPanel)가 끊긴다 */}
+        <section className="mt-3 flex items-center gap-3 rounded-[24px] bg-white p-4">
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">교안 · 전문용어</p>
+            <p className="text-xs text-muted">강연 중에도 교안을 더 올릴 수 있어요. 음성 인식은 계속 켜져 있어요.</p>
+          </div>
+          <Button size="sm" variant="soft" icon="plus" className="shrink-0" onClick={() => setDocsOpen(true)}>
+            교안 추가
+          </Button>
+        </section>
+
         <HostQuestions
           sid={id}
           aside={<SttPanel sid={id} initial={s.stt_status} />}
@@ -145,6 +170,8 @@ export function RemoteLectureLive({ id }: { id: string }) {
       </div>
 
       <QrModal open={qrOpen} onClose={() => setQrOpen(false)} code={s.join_code ?? ""} title={s.title} url={s.join_url} />
+
+      <LiveDocsSheet open={docsOpen} onClose={() => setDocsOpen(false)} sid={id} terms={s.terms ?? NO_TERMS} fresh={freshTerms} refreshSession={refreshSession} toast={showToast} />
 
       <Modal open={endOpen} onClose={() => setEndOpen(false)} title="강연을 끝낼까요?">
         <p className="flex items-start gap-1.5 text-sm leading-relaxed text-muted">
