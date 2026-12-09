@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { getJoinPreview } from "@/lib/api/join";
 import { listJoinedLectures } from "@/lib/api/lectures";
 import { DEMO } from "@/lib/demo";
-import { clearKeptJoinFlash, hasKeptJoinFlash, joinedCodes } from "@/lib/join";
+import { joinedCodes } from "@/lib/join";
 import { useDemo } from "@/lib/store";
 
 // 참여 중인 강연으로 다시 들어가는 카드.
@@ -21,13 +21,10 @@ type Item = { code: string; title: string; host: string; live: boolean };
 export function OngoingJoined({ className = "" }: { className?: string }) {
   const { authed, checked } = useDemo();
   const [items, setItems] = useState<Item[]>([]);
-  // 질문 화면에서 "홈으로"를 누르고 왔을 때만 보이는 안내
-  const [kept, setKept] = useState(false);
 
   useEffect(() => {
     if (DEMO || !checked) return;
     let stopped = false;
-    const flash = hasKeptJoinFlash();
     // 입장 확인으로 아직 참여 중인 강연만 남긴다 (나갔거나 끝났거나 코드가 바뀌었으면 빠진다)
     const stillIn = (codes: string[]) =>
       Promise.all(
@@ -59,8 +56,6 @@ export function OngoingJoined({ className = "" }: { className?: string }) {
       if (stopped) return;
       // 진행 중인 강연을 먼저
       setItems([...list].sort((a, b) => Number(b.live) - Number(a.live)));
-      setKept(flash);
-      clearKeptJoinFlash();
     });
     return () => {
       stopped = true;
@@ -70,12 +65,6 @@ export function OngoingJoined({ className = "" }: { className?: string }) {
   if (items.length === 0) return null;
   return (
     <div className={`space-y-2 ${className}`}>
-      {kept && (
-        <p role="status" className="flex items-start gap-1.5 rounded-2xl bg-honey/30 px-3.5 py-3 text-sm leading-relaxed">
-          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
-          강연 참여는 유지돼요. 아래 카드에서 언제든 다시 들어올 수 있어요.
-        </p>
-      )}
       {items.map((l) => (
         <Link key={l.code} href={`/live/${l.code}`} className="flex items-center gap-3 rounded-[24px] bg-ink p-4 text-white transition-transform hover:-translate-y-0.5">
           <span className={`h-2 w-2 shrink-0 rounded-full ${l.live ? "animate-pulse bg-coral" : "bg-white/40"}`} />
