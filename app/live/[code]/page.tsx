@@ -6,7 +6,7 @@ import { Bubble, Sticker } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import { NoteModal } from "@/components/NoteModal";
 import { SourceChips } from "@/components/SourceChips";
-import { Button, Empty, RoundButton, Screen, Tabs, useToast } from "@/components/ui";
+import { Button, Empty, Screen, Tabs, useToast } from "@/components/ui";
 import { getJoinPreview, participate, type JoinPreview } from "@/lib/api/join";
 import { useLiveEvents, type LiveEvent } from "@/lib/api/live";
 import {
@@ -24,7 +24,7 @@ import {
   type QuestionPublic,
 } from "@/lib/api/questions";
 import { DEMO } from "@/lib/demo";
-import { joinFailure, joinedSession, previewToLecture, rememberJoinedSession, type JoinFailure, type JoinedSession } from "@/lib/join";
+import { flashKeptJoin, joinFailure, joinedSession, previewToLecture, rememberJoinedSession, type JoinFailure, type JoinedSession } from "@/lib/join";
 import { citationToSource, clockOf, mineState, questionErrorMessage } from "@/lib/questions";
 import { SESSION_CAPACITY, archiveHrefFor, cannedAnswers, discardedDrafts, demoClock, resolveCode, statusOf, liveAiQuestions, livePublicQuestions, type Lecture, type PublicQuestion, type Source, toneCycle } from "@/lib/mock";
 import { setDemo, useDemo } from "@/lib/store";
@@ -442,6 +442,7 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
         <RoomHeader
           who={who}
           guest={isGuest}
+          ended={ended}
           badge={
             <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold">
               <span className={`h-1.5 w-1.5 rounded-full ${ended ? "bg-ink/30" : "animate-pulse bg-coral"}`} />
@@ -669,12 +670,28 @@ function AudienceLive() {
 // 화면 위쪽: 나가기 · 강연 상태 · 내 이름(게스트는 닉네임)
 // 나가기: 회원은 홈, 게스트는 시작 화면으로
 // guest: 실제 API는 이 기기의 입장 기록으로 판단해 넘긴다(새로고침하면 메모리의 guestName이 사라진다)
-function RoomHeader({ who, badge, guest }: { who: string; badge: React.ReactNode; guest?: boolean }) {
+// 왼쪽 위는 "잠깐 나가기"(참여 유지): 글자 버튼으로 두고, 나간 곳에서 "참여는 유지돼요"를 알린다(#61).
+// 회원은 홈, 게스트는 홈이 없어 입장 화면으로 간다. 둘 다 "참여 중인 강연" 카드로 다시 들어올 수 있다.
+// 강연이 끝났으면 유지할 참여가 없으니 회원은 홈, 게스트는 처음 화면으로만 보낸다.
+// "강연 나가기"(퇴장)는 서버의 퇴장 API(Backend#11)가 생기면 여기에 붙인다
+function RoomHeader({ who, badge, guest, ended = false }: { who: string; badge: React.ReactNode; guest?: boolean; ended?: boolean }) {
+  const router = useRouter();
   const demoGuest = useDemo().guestName !== null;
   const isGuest = guest ?? demoGuest;
+  const target = ended ? (isGuest ? "/" : "/home") : isGuest ? "/join" : "/home";
+  const label = ended && isGuest ? "처음 화면으로" : isGuest ? "입장 화면으로" : "홈으로";
   return (
     <div className="flex items-center justify-between gap-2">
-      <RoundButton href={isGuest ? "/" : "/home"} icon="back" label="나가기" />
+      <button
+        onClick={() => {
+          if (!ended) flashKeptJoin();
+          router.push(target);
+        }}
+        className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-sand px-3.5 text-sm font-semibold transition-colors hover:bg-[#ddd6ca]"
+      >
+        <Icon name="home" size={15} />
+        {label}
+      </button>
       {badge}
       <span className="flex max-w-[40%] items-center gap-1.5 truncate rounded-full bg-white px-3 py-1.5 text-sm font-semibold">
         <Icon name="user" size={14} className="shrink-0" />
@@ -886,6 +903,7 @@ function Room({ lecture, who, isGuest, ended }: { lecture: Lecture; who: string;
       <header className="px-5 pt-5">
         <RoomHeader
           who={who}
+          ended={ended}
           badge={
             <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold">
               <span className={`h-1.5 w-1.5 rounded-full ${ended ? "bg-ink/30" : "animate-pulse bg-coral"}`} />
