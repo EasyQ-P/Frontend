@@ -1,18 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sticker } from "@/components/Brand";
 import { Button, Field, Screen, TopBar, inputCls } from "@/components/ui";
-import { ApiError } from "@/lib/api/client";
+import { needsMemberLogin } from "@/lib/api/client";
 import { createLecture } from "@/lib/api/lectures";
 import { DEMO } from "@/lib/demo";
 import { lectureErrorMessage, localDateTime } from "@/lib/lectures";
-import { setDemo } from "@/lib/store";
+import { setDemo, useDemo } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
 
 export default function NewLecture() {
   const router = useRouter();
+  // 강연 만들기는 회원만. 로그인 전 · 게스트(authed=false)면 서버 확인이 끝난 뒤 로그인으로 보낸다
+  const { authed, checked } = useDemo();
+  useEffect(() => {
+    if (!DEMO && checked && !authed) router.replace(`/login?next=${encodeURIComponent("/lectures/new")}`);
+  }, [checked, authed, router]);
   const [title, setTitle] = useState("");
   // 날짜 기본값은 오늘(기기 시간). 빌드 시점 날짜가 박히지 않도록 브라우저에서 읽는다 → 고르기 전에는 null
   const today = useToday();
@@ -34,10 +39,11 @@ export default function NewLecture() {
       setError("");
       try {
         const s = await createLecture({ title: title.trim(), description: desc.trim() || undefined, scheduledAt: localDateTime(date, time) });
-        router.push(`/lectures/${s.session_id}`);
+        // 만들기 화면은 방문 기록에서 뺀다 (준비 화면에서 뒤로가면 내 강연 목록)
+        router.replace(`/lectures/${s.session_id}`);
       } catch (err) {
         setBusy(false);
-        if (err instanceof ApiError && err.code === "AUTH_REQUIRED") return router.push(`/login?next=${encodeURIComponent("/lectures/new")}`);
+        if (needsMemberLogin(err)) return router.replace(`/login?next=${encodeURIComponent("/lectures/new")}`);
         setError(lectureErrorMessage(err));
       }
       return;
