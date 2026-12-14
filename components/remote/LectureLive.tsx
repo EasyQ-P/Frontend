@@ -19,7 +19,7 @@ import { useLiveEvents, type LiveEvent } from "@/lib/api/live";
 import { getQuestion, listQuestions, retractAnswer, setQuestionDone, type QuestionPrivate, type RetractReason } from "@/lib/api/questions";
 import { lectureErrorMessage, sessionToLecture } from "@/lib/lectures";
 import { toneCycle } from "@/lib/mock";
-import { citationToSource, clockOf, questionErrorMessage } from "@/lib/questions";
+import { answerText, citationToSource, clockOf, questionErrorMessage } from "@/lib/questions";
 
 // 실시간 연결이 끊긴 동안을 대비해 강연 상태를 다시 묻는 간격
 const POLL_MS = 30_000;
@@ -423,7 +423,7 @@ function HostQuestions({
                         <p className="text-sm text-muted">철회한 답변이에요. 질문은 전달된 질문으로 옮겨졌어요.</p>
                       ) : (
                         <>
-                          <p className="text-[15px] leading-relaxed">{q.answer?.content}</p>
+                          <p className="text-[15px] leading-relaxed">{answerText(q.answer?.content ?? "")}</p>
                           <SourceChips sources={q.answer?.citations.map(citationToSource) ?? []} sid={sid} />
                           <div className="mt-3 flex justify-end">
                             <Button
