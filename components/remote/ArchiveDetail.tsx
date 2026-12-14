@@ -16,7 +16,7 @@ import { deleteNote, listMyQuestions, listQuestions, saveNote, type QuestionPriv
 import { getSummary, requestDeletion, type Summary } from "@/lib/api/records";
 import { lectureErrorMessage, sessionToLecture } from "@/lib/lectures";
 import { ORIGINAL_KEEP_DAYS } from "@/lib/mock";
-import { citationToSource, questionErrorMessage, summaryToNote } from "@/lib/questions";
+import { answerText, citationToSource, questionErrorMessage, summaryToNote } from "@/lib/questions";
 import { useQueryTab } from "@/lib/useQueryTab";
 
 // 요약 노트를 만드는 중이면 다시 묻는 간격
@@ -177,7 +177,7 @@ export function RemoteArchiveDetail({ id }: { id: string }) {
                       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold">
                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] text-white">✦</span> AI 답변
                       </p>
-                      <p className="text-sm leading-relaxed">{q.answer.content}</p>
+                      <p className="text-sm leading-relaxed">{answerText(q.answer.content ?? "")}</p>
                       <SourceChips sources={q.answer.citations.map(citationToSource)} originalExpired={originalExpired} sid={id} />
                     </div>
                   ) : q.status === "ESCALATED" || q.status === "COMPLETED" ? (

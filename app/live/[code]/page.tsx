@@ -26,7 +26,7 @@ import {
 } from "@/lib/api/questions";
 import { DEMO } from "@/lib/demo";
 import { forgetJoinedSession, joinFailure, joinedSession, previewToLecture, rememberJoinedSession, type JoinFailure, type JoinedSession } from "@/lib/join";
-import { citationToSource, clockOf, mineState, questionErrorMessage } from "@/lib/questions";
+import { answerText, citationToSource, clockOf, mineState, questionErrorMessage } from "@/lib/questions";
 import { SESSION_CAPACITY, archiveHrefFor, cannedAnswers, discardedDrafts, demoClock, resolveCode, statusOf, liveAiQuestions, livePublicQuestions, type Lecture, type PublicQuestion, type Source, toneCycle } from "@/lib/mock";
 import { setDemo, useDemo } from "@/lib/store";
 import { useQueryTab } from "@/lib/useQueryTab";
@@ -174,14 +174,15 @@ function mineOf(q: QuestionPrivate, stage: string | undefined, draft: Draft | un
     return {
       ...base,
       state,
-      answer: q.answer.content ?? "",
+      answer: answerText(q.answer.content ?? ""),
       sources: q.answer.citations.map(citationToSource),
       feedback: q.answer.my_rating === "HELPFUL" ? "up" : q.answer.my_rating === "UNHELPFUL" ? "down" : null,
       retracted: q.answer.status === "RETRACTED",
     };
   if (state === "forwarded") return { ...base, state, discarded };
   // 처리 중: 작성 중 답변이 오고 있으면 그 글자를, 아니면 단계(근거 찾기 → 답변 쓰기)를 보여준다
-  if (draft?.text) return { ...base, state: "ai", answer: draft.text, provisional: true };
+  const drafted = draft?.text ? answerText(draft.text, true) : "";
+  if (drafted) return { ...base, state: "ai", answer: drafted, provisional: true };
   return { ...base, state: stage === "WRITING" ? "writing" : state };
 }
 
