@@ -321,10 +321,12 @@ function HostQuestions({
   const answered = qs.filter((q) => q.answer).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const activeAi = answered.filter((q) => q.answer?.status === "ACTIVE").length;
   const aiRate = qs.length ? Math.round((activeAi / qs.length) * 100) : 0;
-  // 대기 먼저, 그 안에서 최신순 (새 질문이 위에 쌓인다)
+  // 대기 먼저 → 공감 많은 순 → 공감이 같으면 최신순 (새 질문이 위)
   const visible = forwarded
     .filter((q) => !hideDone || q.status === "ESCALATED")
-    .sort((a, b) => (a.status !== b.status ? (a.status === "ESCALATED" ? -1 : 1) : b.created_at.localeCompare(a.created_at)));
+    .sort((a, b) => (a.status !== b.status ? (a.status === "ESCALATED" ? -1 : 1) : b.vote_count - a.vote_count || b.created_at.localeCompare(a.created_at)));
+  // 카드 색 · 꼬리 방향은 들어온 순서로 정한다. 공감 · 새 질문으로 자리가 바뀌어도 같은 질문은 같은 모양
+  const arrived = [...forwarded].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((q) => q.question_id);
 
   return (
     <>
@@ -349,8 +351,7 @@ function HostQuestions({
           {visible.length === 0 && <Empty emoji="🎉" title="대기 중인 질문이 없어요!" />}
           {visible.map((q, i) => {
             const done = q.status === "COMPLETED";
-            // 색 · 꼬리 방향은 아래에서부터 센다. 위에 새 질문이 쌓여도 기존 카드의 색이 바뀌지 않게
-            const n = visible.length - 1 - i;
+            const n = arrived.indexOf(q.question_id);
             const isNew = fresh.includes(q.question_id) && !done;
             return (
               <Bubble
