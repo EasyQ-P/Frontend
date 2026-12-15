@@ -318,7 +318,8 @@ function HostQuestions({
   const forwarded = qs.filter((q) => q.status === "ESCALATED" || q.status === "COMPLETED");
   const waiting = forwarded.filter((q) => q.status === "ESCALATED");
   // 새 답변이 위에 오게 최신순
-  const answered = qs.filter((q) => q.answer).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // 청중이 "부족해요"로 넘긴 질문은 이관된 질문에만 둔다(AI 답변 · 철회 버튼을 보이지 않음, 설계 변경 26)
+  const answered = qs.filter((q) => q.answer && q.escalation_reason !== "AUDIENCE_REQUESTED").sort((a, b) => b.created_at.localeCompare(a.created_at));
   const activeAi = answered.filter((q) => q.answer?.status === "ACTIVE").length;
   const aiRate = qs.length ? Math.round((activeAi / qs.length) * 100) : 0;
   // 대기 먼저 → 공감 많은 순 → 공감이 같으면 최신순 (새 질문이 위)
