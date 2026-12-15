@@ -291,7 +291,18 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
             const next = { voted_by_me: false, my_note: null, ...prev, ...q };
             return prev ? list.map((x) => (x.question_id === q.question_id ? next : x)) : [...list, next];
           });
-          setMine((list) => list.map((x) => (x.question_id === q.question_id ? { ...x, vote_count: q.vote_count, status: q.status, version: q.version } : x)));
+          // 답변이 살아 있는 내 질문이 이관됐다면 내가 넘긴 것이다(강연자 철회는 answer.retracted로 따로 온다).
+          // 공개 이벤트에는 이관 사유가 없으니 답변을 가리지 않게 사유를 채우고, 질문을 다시 받아 맞춘다
+          const before = mine.find((x) => x.question_id === q.question_id);
+          const handedOver = q.status === "ESCALATED" && before?.status === "AI_ANSWERED" && before.answer?.status === "ACTIVE";
+          setMine((list) =>
+            list.map((x) =>
+              x.question_id === q.question_id
+                ? { ...x, vote_count: q.vote_count, status: q.status, version: q.version, ...(handedOver ? { escalation_reason: "AUDIENCE_REQUESTED" as const } : {}) }
+                : x,
+            ),
+          );
+          if (handedOver) void refetch(q.question_id);
           return;
         }
         case "question.updated":
@@ -429,8 +440,9 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
   async function rate(q: QuestionPrivate, f: "up" | "down") {
     if (!q.answer) return;
     const rating = f === "up" ? "HELPFUL" : "UNHELPFUL";
-    if (q.answer.my_rating === rating) return;
+    // "평가만 하기"를 골랐더라도 강연 중이면 "부족해요"를 다시 눌러 넘길 수 있다
     if (rating === "UNHELPFUL" && !ended && q.status === "AI_ANSWERED") return setAskHandOver(q);
+    if (q.answer.my_rating === rating) return;
     await sendRating(q, rating, false);
   }
 
@@ -442,6 +454,7 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
     try {
       const res = await rateAnswer(sid, q.question_id, q.answer.answer_id, rating, escalate);
       if (escalate && res.question_status === "ESCALATED") {
+        setMine((list) => list.map((x) => (x.question_id === q.question_id ? { ...x, status: "ESCALATED", escalation_reason: "AUDIENCE_REQUESTED" } : x)));
         showToast("강연자에게 넘겼어요", "mint");
         void refetch(q.question_id);
       }
@@ -655,7 +668,8 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
           onSaved={(t) => showToast(t ? "필기를 저장했어요" : "필기를 지웠어요", "mint")}
         />
       )}
-      <Modal open={!!askHandOver} onClose={() => !handingOver && setAskHandOver(null)} title="강연자에게 다시 물어볼까요?">
+      {/* 확인 창이 열린 채로 강연이 끝나면 닫힌다(넘기기는 강연 중에만) */}
+      <Modal open={!!askHandOver && !ended} onClose={() => !handingOver && setAskHandOver(null)} title="강연자에게 다시 물어볼까요?">
         <p className="text-sm leading-relaxed text-muted">
           질문이 강연자에게 넘어가 다른 청중에게도 보여요(작성자는 보이지 않아요). AI 답변은 나에게만 그대로 남아요.
         </p>
