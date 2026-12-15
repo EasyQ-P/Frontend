@@ -47,6 +47,8 @@ type Mine = {
   provisional?: boolean;
   // 작성 중 답변이 폐기돼 강연자에게 전달됨
   discarded?: boolean;
+  // AI 답변을 받은 뒤 "부족해요"와 함께 강연자에게 넘김
+  handedOver?: boolean;
 };
 
 const Q_MAX = 200;
@@ -178,6 +180,7 @@ function mineOf(q: QuestionPrivate, stage: string | undefined, draft: Draft | un
       sources: q.answer.citations.map(citationToSource),
       feedback: q.answer.my_rating === "HELPFUL" ? "up" : q.answer.my_rating === "UNHELPFUL" ? "down" : null,
       retracted: q.answer.status === "RETRACTED",
+      handedOver: q.escalation_reason === "AUDIENCE_REQUESTED",
     };
   if (state === "forwarded") return { ...base, state, discarded };
   // 처리 중: 작성 중 답변이 오고 있으면 그 글자를, 아니면 단계(근거 찾기 → 답변 쓰기)를 보여준다
@@ -221,6 +224,9 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
   const [sort, setSort] = useState<"likes" | "recent">("likes");
   const [page, setPage] = useState<"all" | number | null>("all");
   const [noteFor, setNoteFor] = useState<QuestionPublic | null>(null);
+  // "부족해요"를 누른 답변: 강연자에게 넘길지 묻는다
+  const [askHandOver, setAskHandOver] = useState<QuestionPrivate | null>(null);
+  const [handingOver, setHandingOver] = useState(false);
   // 보내기에 실패한 질문을 다시 보낼 때 같은 키를 써서 두 번 등록되지 않게 한다
   const attempt = useRef<{ text: string; key: string } | null>(null);
 
@@ -418,20 +424,40 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
     }
   }
 
-  // AI 답변 평가 (API-34). 평가는 지울 수 없고 바꿀 수만 있다
+  // AI 답변 평가 (API-34). 평가는 지울 수 없고 바꿀 수만 있다.
+  // 강연 중 "부족해요"는 강연자에게 넘길지 먼저 묻는다(설계 변경 26)
   async function rate(q: QuestionPrivate, f: "up" | "down") {
     if (!q.answer) return;
     const rating = f === "up" ? "HELPFUL" : "UNHELPFUL";
     if (q.answer.my_rating === rating) return;
+    if (rating === "UNHELPFUL" && !ended && q.status === "AI_ANSWERED") return setAskHandOver(q);
+    await sendRating(q, rating, false);
+  }
+
+  async function sendRating(q: QuestionPrivate, rating: "HELPFUL" | "UNHELPFUL", escalate: boolean) {
+    if (!q.answer) return;
     const prev = q.answer.my_rating;
     const set = (r: typeof prev) => setMine((list) => list.map((x) => (x.question_id === q.question_id && x.answer ? { ...x, answer: { ...x.answer, my_rating: r } } : x)));
     set(rating);
     try {
-      await rateAnswer(sid, q.question_id, q.answer.answer_id, rating);
+      const res = await rateAnswer(sid, q.question_id, q.answer.answer_id, rating, escalate);
+      if (escalate && res.question_status === "ESCALATED") {
+        showToast("강연자에게 넘겼어요", "mint");
+        void refetch(q.question_id);
+      }
     } catch (e) {
       set(prev);
+      if (e instanceof Error && "code" in e && (e as { code: string }).code === "SESSION_NOT_LIVE") setEnded(true);
       showToast(questionErrorMessage(e), "coral");
     }
+  }
+
+  async function handOver(escalate: boolean) {
+    if (!askHandOver) return;
+    setHandingOver(true);
+    await sendRating(askHandOver, "UNHELPFUL", escalate);
+    setHandingOver(false);
+    setAskHandOver(null);
   }
 
   const boards = publicQs.map(boardOf);
@@ -629,6 +655,19 @@ function RemoteRoom({ sid, lecture, who, isGuest }: { sid: string; lecture: Lect
           onSaved={(t) => showToast(t ? "필기를 저장했어요" : "필기를 지웠어요", "mint")}
         />
       )}
+      <Modal open={!!askHandOver} onClose={() => !handingOver && setAskHandOver(null)} title="강연자에게 다시 물어볼까요?">
+        <p className="text-sm leading-relaxed text-muted">
+          질문이 강연자에게 넘어가 다른 청중에게도 보여요(작성자는 보이지 않아요). AI 답변은 나에게만 그대로 남아요.
+        </p>
+        <div className="mt-6 flex gap-2">
+          <Button variant="soft" className="flex-1" disabled={handingOver} onClick={() => handOver(false)}>
+            평가만 하기
+          </Button>
+          <Button className="flex-1" disabled={handingOver} onClick={() => handOver(true)}>
+            {handingOver ? "넘기는 중…" : "강연자에게 넘기기"}
+          </Button>
+        </div>
+      </Modal>
     </Screen>
   );
 }
@@ -1181,6 +1220,13 @@ function MyQuestion({ q, pub, onUpdate, sid }: { q: Mine; pub?: PublicQuestion; 
           {!q.streaming && !q.provisional && (
             <>
               <SourceChips sources={q.sources ?? []} sid={sid} />
+              {q.handedOver && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-honey/35 px-3 py-1.5 text-xs font-semibold">강연자에게 넘겼어요</span>
+                  {pub?.status === "done" && <span className="inline-flex items-center gap-1 rounded-full bg-mint/25 px-3 py-1.5 text-xs font-semibold">✓ 답변 완료</span>}
+                  <span className="text-xs text-muted">공감 {pub?.likes ?? 0}</span>
+                </div>
+              )}
               <div className="mt-3 flex items-center gap-1.5 border-t border-ink/10 pt-3">
                 <span className="flex-1 text-xs text-ink/55">{q.feedback ? "피드백 고마워요!" : "도움이 됐나요?"}</span>
                 {(["up", "down"] as const).map((f) => (
