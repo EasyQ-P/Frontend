@@ -32,6 +32,8 @@ export type MineState = "searching" | "writing" | "ai" | "forwarded";
 
 export function mineState(q: QuestionPrivate): MineState {
   if (q.status === "AI_ANSWERED") return "ai";
+  // 청중이 넘긴 질문은 AI 답변을 그대로 보여 주고 "강연자에게 넘겼어요"를 덧붙인다
+  if (q.escalation_reason === "AUDIENCE_REQUESTED" && q.answer?.status === "ACTIVE") return "ai";
   if (q.status === "ESCALATED" || q.status === "COMPLETED") return "forwarded";
   return q.status === "PROCESSING" ? "writing" : "searching";
 }

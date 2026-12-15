@@ -11,7 +11,9 @@ export type EscalationReason =
   | "PROVIDER_FAILURE"
   | "BUDGET_EXCEEDED"
   | "RETRACTED"
-  | "FINALIZE_TIMEOUT";
+  | "FINALIZE_TIMEOUT"
+  // 청중이 "부족해요"와 함께 강연자에게 넘김(설계 변경 26). AI 답변은 질문자에게 그대로 남는다
+  | "AUDIENCE_REQUESTED";
 export type Rating = "HELPFUL" | "UNHELPFUL";
 export type RetractReason = "WRONG_OR_INSUFFICIENT" | "EXPLAIN_AGAIN";
 
@@ -115,8 +117,12 @@ export function retractAnswer(sid: string, qid: string, version: number, reason:
 }
 
 /** API-34 AI 답변 평가 (질문자 본인). 다시 보내면 바뀐다 */
-export function rateAnswer(sid: string, qid: string, answerId: string, rating: Rating) {
-  return api.put<{ answer_id: string; rating: Rating; version: number }>(`/sessions/${sid}/questions/${qid}/answer-ratings/me`, { answer_id: answerId, rating });
+// escalate: "부족해요"와 함께 질문을 강연자에게 넘긴다(강연 중에만, 설계 변경 26)
+export function rateAnswer(sid: string, qid: string, answerId: string, rating: Rating, escalate = false) {
+  return api.put<{ answer_id: string; rating: Rating; version: number; question_status?: QuestionStatus }>(
+    `/sessions/${sid}/questions/${qid}/answer-ratings/me`,
+    escalate ? { answer_id: answerId, rating, escalate: true } : { answer_id: answerId, rating },
+  );
 }
 
 /** API-35 공개 질문에 내 필기 저장 (회원 전용, 1000자) */
