@@ -19,7 +19,7 @@ import { useLiveEvents, type LiveEvent } from "@/lib/api/live";
 import { getQuestion, listQuestions, retractAnswer, setQuestionDone, type QuestionPrivate, type RetractReason } from "@/lib/api/questions";
 import { lectureErrorMessage, sessionToLecture } from "@/lib/lectures";
 import { toneCycle } from "@/lib/mock";
-import { citationToSource, clockOf, questionErrorMessage } from "@/lib/questions";
+import { answerText, citationToSource, clockOf, questionErrorMessage } from "@/lib/questions";
 
 // 실시간 연결이 끊긴 동안을 대비해 강연 상태를 다시 묻는 간격
 const POLL_MS = 30_000;
@@ -318,7 +318,8 @@ function HostQuestions({
   const forwarded = qs.filter((q) => q.status === "ESCALATED" || q.status === "COMPLETED");
   const waiting = forwarded.filter((q) => q.status === "ESCALATED");
   // 새 답변이 위에 오게 최신순
-  const answered = qs.filter((q) => q.answer).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // 청중이 "부족해요"로 넘긴 질문은 이관된 질문에만 둔다(AI 답변 · 철회 버튼을 보이지 않음, 설계 변경 26)
+  const answered = qs.filter((q) => q.answer && q.escalation_reason !== "AUDIENCE_REQUESTED").sort((a, b) => b.created_at.localeCompare(a.created_at));
   const activeAi = answered.filter((q) => q.answer?.status === "ACTIVE").length;
   const aiRate = qs.length ? Math.round((activeAi / qs.length) * 100) : 0;
   // 대기 먼저 → 공감 많은 순 → 공감이 같으면 최신순 (새 질문이 위)
@@ -423,7 +424,7 @@ function HostQuestions({
                         <p className="text-sm text-muted">철회한 답변이에요. 질문은 전달된 질문으로 옮겨졌어요.</p>
                       ) : (
                         <>
-                          <p className="text-[15px] leading-relaxed">{q.answer?.content}</p>
+                          <p className="text-[15px] leading-relaxed">{answerText(q.answer?.content ?? "")}</p>
                           <SourceChips sources={q.answer?.citations.map(citationToSource) ?? []} sid={sid} />
                           <div className="mt-3 flex justify-end">
                             <Button

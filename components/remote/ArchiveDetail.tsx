@@ -16,7 +16,7 @@ import { deleteNote, listMyQuestions, listQuestions, saveNote, type QuestionPriv
 import { getSummary, requestDeletion, type Summary } from "@/lib/api/records";
 import { lectureErrorMessage, sessionToLecture } from "@/lib/lectures";
 import { ORIGINAL_KEEP_DAYS } from "@/lib/mock";
-import { citationToSource, questionErrorMessage, summaryToNote } from "@/lib/questions";
+import { answerText, citationToSource, questionErrorMessage, summaryToNote } from "@/lib/questions";
 import { useQueryTab } from "@/lib/useQueryTab";
 
 // 요약 노트를 만드는 중이면 다시 묻는 간격
@@ -172,13 +172,19 @@ export function RemoteArchiveDetail({ id }: { id: string }) {
                       <p className="inline-flex items-center gap-1 rounded-full bg-white/70 px-3 py-1.5 text-xs font-semibold">↩︎ AI 답변 철회됨</p>
                       <p className="mt-2 text-[15px] font-bold">강연자가 직접 설명합니다</p>
                     </div>
-                  ) : q.status === "AI_ANSWERED" && q.answer ? (
+                  ) : (q.status === "AI_ANSWERED" || q.escalation_reason === "AUDIENCE_REQUESTED") && q.answer ? (
                     <div className="mt-3 rounded-[20px] bg-mint/18 p-4">
                       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold">
                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] text-white">✦</span> AI 답변
                       </p>
-                      <p className="text-sm leading-relaxed">{q.answer.content}</p>
+                      <p className="text-sm leading-relaxed">{answerText(q.answer.content ?? "")}</p>
                       <SourceChips sources={q.answer.citations.map(citationToSource)} originalExpired={originalExpired} sid={id} />
+                      {q.escalation_reason === "AUDIENCE_REQUESTED" && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-honey/35 px-3 py-1.5 text-xs font-semibold">강연자에게 넘김</span>
+                          {q.status === "COMPLETED" && <span className="inline-flex items-center gap-1 rounded-full bg-mint/25 px-3 py-1.5 text-xs font-semibold">✓ 답변 완료</span>}
+                        </div>
+                      )}
                     </div>
                   ) : q.status === "ESCALATED" || q.status === "COMPLETED" ? (
                     <div className="mt-3 flex flex-wrap gap-1.5">
